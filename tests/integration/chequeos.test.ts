@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { createClient } from "@supabase/supabase-js";
 import { crearChequeo } from "@/lib/domain/chequeos";
 
@@ -10,11 +10,12 @@ const supabase = createClient(
 let vehiculoId: string;
 let usuarioId: string;
 let puntoIds: string[];
+const createdChequeoIds: string[] = [];
 
 beforeAll(async () => {
   const { data: vehiculo } = await supabase
     .from("vehiculos")
-    .insert({ placa: "AB123CD", marca_modelo: "Toyota Hilux", tipo: "camioneta" })
+    .insert({ placa: `AB${Date.now()}`, marca_modelo: "Toyota Hilux", tipo: "camioneta" })
     .select()
     .single();
   vehiculoId = vehiculo!.id;
@@ -33,6 +34,26 @@ beforeAll(async () => {
   puntoIds = puntos!.map((p) => p.id);
 });
 
+afterAll(async () => {
+  for (const chequeoId of createdChequeoIds) {
+    const { data: items } = await supabase
+      .from("chequeo_items")
+      .select("id")
+      .eq("chequeo_id", chequeoId);
+    const itemIds = (items ?? []).map((i) => i.id);
+    if (itemIds.length > 0) {
+      await supabase.from("fallas").delete().in("chequeo_item_id", itemIds);
+    }
+    await supabase.from("chequeos").delete().eq("id", chequeoId);
+  }
+  if (vehiculoId) {
+    await supabase.from("vehiculos").delete().eq("id", vehiculoId);
+  }
+  if (usuarioId) {
+    await supabase.auth.admin.deleteUser(usuarioId);
+  }
+});
+
 describe("crearChequeo", () => {
   it("creates a chequeo with its lavadores and 14 checklist items", async () => {
     const chequeoId = await crearChequeo(supabase, {
@@ -47,6 +68,7 @@ describe("crearChequeo", () => {
     });
 
     expect(chequeoId).toBeTruthy();
+    createdChequeoIds.push(chequeoId);
 
     const { data: items } = await supabase
       .from("chequeo_items")
