@@ -1,0 +1,139 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Producto } from "@/lib/domain/types";
+import { mapRowToCamelCase } from "@/lib/domain/casing";
+
+export interface FiltrosHistorialFallas {
+  vehiculoId?: string;
+  equipoId?: string;
+  desde?: string;
+  hasta?: string;
+}
+
+export interface FallaReporte {
+  id: string;
+  descripcion: string;
+  fecha: string;
+  estado: "abierta" | "resuelta";
+  vehiculoId: string | null;
+  equipoId: string | null;
+}
+
+export async function historialFallas(
+  supabase: SupabaseClient,
+  filtros: FiltrosHistorialFallas
+): Promise<FallaReporte[]> {
+  let query = supabase
+    .from("fallas")
+    .select("id, descripcion, fecha, estado, vehiculo_id, equipo_id")
+    .order("fecha", { ascending: false });
+
+  if (filtros.vehiculoId) query = query.eq("vehiculo_id", filtros.vehiculoId);
+  if (filtros.equipoId) query = query.eq("equipo_id", filtros.equipoId);
+  if (filtros.desde) query = query.gte("fecha", filtros.desde);
+  if (filtros.hasta) query = query.lte("fecha", filtros.hasta);
+
+  const { data, error } = await query;
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((f) => ({
+    id: f.id,
+    descripcion: f.descripcion,
+    fecha: f.fecha,
+    estado: f.estado,
+    vehiculoId: f.vehiculo_id,
+    equipoId: f.equipo_id,
+  }));
+}
+
+export interface RankingLavador {
+  usuarioId: string;
+  totalFallas: number;
+}
+
+export async function rankingFallasPorLavador(
+  supabase: SupabaseClient,
+  desde: string | null,
+  hasta: string | null
+): Promise<RankingLavador[]> {
+  let fallasQuery = supabase
+    .from("fallas")
+    .select("chequeo_item_id, fecha")
+    .not("chequeo_item_id", "is", null);
+  if (desde) fallasQuery = fallasQuery.gte("fecha", desde);
+  if (hasta) fallasQuery = fallasQuery.lte("fecha", hasta);
+
+  const { data: fallas, error: fallasError } = await fallasQuery;
+  if (fallasError) throw new Error(fallasError.message);
+  if (!fallas || fallas.length === 0) return [];
+
+  const chequeoItemIds = fallas.map((f) => f.chequeo_item_id as string);
+  const { data: items, error: itemsError } = await supabase
+    .from("chequeo_items")
+    .select("id, chequeo_id")
+    .in("id", chequeoItemIds);
+  if (itemsError) throw new Error(itemsError.message);
+
+  const chequeoIds = [...new Set((items ?? []).map((i) => i.chequeo_id))];
+  const { data: lavadores, error: lavadoresError } = await supabase
+    .from("chequeo_lavadores")
+    .select("chequeo_id, usuario_id")
+    .in("chequeo_id", chequeoIds);
+  if (lavadoresError) throw new Error(lavadoresError.message);
+
+  const chequeoIdPorItem = new Map((items ?? []).map((i) => [i.id, i.chequeo_id]));
+  const lavadoresPorChequeo = new Map<string, string[]>();
+  for (const l of lavadores ?? []) {
+    const lista = lavadoresPorChequeo.get(l.chequeo_id) ?? [];
+    lista.push(l.usuario_id);
+    lavadoresPorChequeo.set(l.chequeo_id, lista);
+  }
+
+  const conteo = new Map<string, number>();
+  for (const falla of fallas) {
+    const chequeoId = chequeoIdPorItem.get(falla.chequeo_item_id as string);
+    if (!chequeoId) continue;
+    for (const usuarioId of lavadoresPorChequeo.get(chequeoId) ?? []) {
+      conteo.set(usuarioId, (conteo.get(usuarioId) ?? 0) + 1);
+    }
+  }
+
+  return Array.from(conteo.entries())
+    .map(([usuarioId, totalFallas]) => ({ usuarioId, totalFallas }))
+    .sort((a, b) => b.totalFallas - a.totalFallas);
+}
+
+interface FilaFallaConPunto {
+  chequeo_items: {
+    punto_checklist_id: string;
+    puntos_checklist: { nombre: string } | null;
+  } | null;
+}
+
+export async function fallasPorPuntoChecklist(
+  supabase: SupabaseClient
+): Promise<{ punto: string; total: number }[]> {
+  const { data, error } = await supabase
+    .from("fallas")
+    .select("chequeo_items(punto_checklist_id, puntos_checklist(nombre))")
+    .not("chequeo_item_id", "is", null);
+  if (error) throw new Error(error.message);
+
+  const conteo = new Map<string, number>();
+  for (const fila of (data ?? []) as unknown as FilaFallaConPunto[]) {
+    const nombre = fila.chequeo_items?.puntos_checklist?.nombre;
+    if (!nombre) continue;
+    conteo.set(nombre, (conteo.get(nombre) ?? 0) + 1);
+  }
+  return Array.from(conteo.entries())
+    .map(([punto, total]) => ({ punto, total }))
+    .sort((a, b) => b.total - a.total);
+}
+
+export async function productosBajoStockMinimo(supabase: SupabaseClient): Promise<Producto[]> {
+  const { data, error } = await supabase
+    .from("productos")
+    .select("*")
+    .eq("activo", true)
+    .filter("stock_actual", "lte", "stock_minimo");
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((row) => mapRowToCamelCase<Producto>(row));
+}
