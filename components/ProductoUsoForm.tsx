@@ -20,11 +20,13 @@ export function ProductoUsoForm({ productos, onSubmit }: ProductoUsoFormProps) {
 
   function handleAdd(e: React.FormEvent) {
     e.preventDefault();
-    const nuevos = [...usos, { productoId, cantidad: Number(cantidad) }];
-    setUsos(nuevos);
-    onSubmit(nuevos);
+    setUsos([...usos, { productoId, cantidad: Number(cantidad) }]);
     setProductoId("");
     setCantidad("");
+  }
+
+  function handleFinalizar() {
+    onSubmit(usos);
   }
 
   return (
@@ -67,6 +69,13 @@ export function ProductoUsoForm({ productos, onSubmit }: ProductoUsoFormProps) {
           </li>
         ))}
       </ul>
+      <button
+        type="button"
+        onClick={handleFinalizar}
+        className="rounded bg-green-600 px-4 py-2 text-white"
+      >
+        Finalizar
+      </button>
     </form>
   );
 }
