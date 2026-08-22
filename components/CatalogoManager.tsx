@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { listarActivos, crearItem, desactivarItem } from "@/lib/domain/catalogos";
+import { mapRowToCamelCase } from "@/lib/domain/casing";
 
 interface CampoTexto {
   nombre: string;
@@ -16,23 +17,6 @@ interface CatalogoManagerProps<T extends { id: string }> {
   campos: CampoTexto[];
   ordenarPor?: string;
   renderFila: (item: T) => string;
-}
-
-// Postgres columns are snake_case (marca_modelo, unidad_medida, stock_actual, ...)
-// while the domain types (Vehiculo, Producto, Equipo, PuntoChecklist) are
-// camelCase. listarActivos() returns raw rows as Supabase sends them, so this
-// component maps keys to camelCase once here, letting every renderFila
-// callback (and the domain types themselves) stay camelCase throughout.
-function snakeToCamel(key: string): string {
-  return key.replace(/_([a-z0-9])/g, (_match, char: string) => char.toUpperCase());
-}
-
-function mapRowToCamelCase<T>(row: Record<string, unknown>): T {
-  const mapped: Record<string, unknown> = {};
-  for (const key of Object.keys(row)) {
-    mapped[snakeToCamel(key)] = row[key];
-  }
-  return mapped as T;
 }
 
 export function CatalogoManager<T extends { id: string }>({
