@@ -14,12 +14,16 @@ export default function LoginPage() {
     e.preventDefault();
     setError(null);
     const supabase = createBrowserSupabaseClient();
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) {
-      setError("Correo o contraseña incorrectos");
-      return;
+    try {
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) {
+        setError("Correo o contraseña incorrectos");
+        return;
+      }
+      router.push("/");
+    } catch {
+      setError("No se pudo iniciar sesión, intenta de nuevo");
     }
-    router.push("/");
   }
 
   return (
