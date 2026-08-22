@@ -12,13 +12,15 @@ import { VehiculoPicker } from "@/components/VehiculoPicker";
 import { LavadoresPicker } from "@/components/LavadoresPicker";
 import { ChecklistForm } from "@/components/ChecklistForm";
 import { ProductoUsoForm } from "@/components/ProductoUsoForm";
+import { useSubmitOnce } from "@/lib/forms/useSubmitOnce";
+import { useDraft } from "@/lib/forms/useDraft";
 import type { ChequeoItemInput, Producto, PuntoChecklist } from "@/lib/domain/types";
 
 export default function NuevoChequeoPage() {
   const router = useRouter();
   const { user } = useCurrentUser();
   const [vehiculoId, setVehiculoId] = useState("");
-  const [tipoServicio, setTipoServicio] = useState("");
+  const [draft, setDraft, clearDraft] = useDraft("chequeo-nuevo", { tipoServicio: "" });
   const [lavadores, setLavadores] = useState<string[]>([]);
   const [puntos, setPuntos] = useState<PuntoChecklist[]>([]);
   const [productos, setProductos] = useState<Producto[]>([]);
@@ -42,7 +44,7 @@ export default function NuevoChequeoPage() {
       const supabase = createBrowserSupabaseClient();
       const id = await crearChequeo(supabase, {
         vehiculoId,
-        tipoServicio,
+        tipoServicio: draft.tipoServicio,
         registradoPor: user.id,
         lavadores,
         items,
@@ -61,11 +63,17 @@ export default function NuevoChequeoPage() {
       for (const uso of usos) {
         await registrarUsoProducto(supabase, chequeoId, uso.productoId, uso.cantidad);
       }
+      clearDraft();
       router.push(`/chequeos/${chequeoId}`);
     } catch (err) {
       setError((err as Error).message);
     }
   }
+
+  const { submitting: submittingChecklist, run: submitChecklistOnce } =
+    useSubmitOnce(handleChecklistSubmit);
+  const { submitting: submittingProductos, run: submitProductosOnce } =
+    useSubmitOnce(handleProductosSubmit);
 
   return (
     <main className="mx-auto max-w-2xl space-y-4 p-4">
@@ -75,17 +83,23 @@ export default function NuevoChequeoPage() {
         <label htmlFor="tipoServicio">Tipo de servicio</label>
         <input
           id="tipoServicio"
-          value={tipoServicio}
-          onChange={(e) => setTipoServicio(e.target.value)}
+          value={draft.tipoServicio}
+          onChange={(e) => setDraft({ tipoServicio: e.target.value })}
           className="mt-1 w-full rounded border p-2"
         />
       </div>
       <LavadoresPicker value={lavadores} onChange={setLavadores} />
       {error && <p className="text-red-600">{error}</p>}
-      {vehiculoId && tipoServicio && lavadores.length > 0 && !chequeoId && (
-        <ChecklistForm puntos={puntos} onSubmit={handleChecklistSubmit} />
+      {vehiculoId && draft.tipoServicio && lavadores.length > 0 && !chequeoId && (
+        <ChecklistForm puntos={puntos} onSubmit={submitChecklistOnce} disabled={submittingChecklist} />
       )}
-      {chequeoId && <ProductoUsoForm productos={productos} onSubmit={handleProductosSubmit} />}
+      {chequeoId && (
+        <ProductoUsoForm
+          productos={productos}
+          onSubmit={submitProductosOnce}
+          disabled={submittingProductos}
+        />
+      )}
     </main>
   );
 }

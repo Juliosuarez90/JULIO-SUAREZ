@@ -6,9 +6,10 @@ import type { ChequeoItemInput, PuntoChecklist, ResultadoChecklist } from "@/lib
 interface ChecklistFormProps {
   puntos: PuntoChecklist[];
   onSubmit: (items: ChequeoItemInput[]) => void;
+  disabled?: boolean;
 }
 
-export function ChecklistForm({ puntos, onSubmit }: ChecklistFormProps) {
+export function ChecklistForm({ puntos, onSubmit, disabled = false }: ChecklistFormProps) {
   const [resultados, setResultados] = useState<Record<string, ResultadoChecklist>>(
     Object.fromEntries(puntos.map((p) => [p.id, "excelente" as const]))
   );
@@ -75,7 +76,7 @@ export function ChecklistForm({ puntos, onSubmit }: ChecklistFormProps) {
           </div>
         </fieldset>
       ))}
-      <button type="submit" className="rounded bg-blue-600 px-4 py-2 text-white">
+      <button type="submit" disabled={disabled} className="rounded bg-blue-600 px-4 py-2 text-white">
         Guardar chequeo
       </button>
     </form>

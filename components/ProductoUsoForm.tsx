@@ -11,9 +11,10 @@ interface UsoProducto {
 interface ProductoUsoFormProps {
   productos: Producto[];
   onSubmit: (usos: UsoProducto[]) => void;
+  disabled?: boolean;
 }
 
-export function ProductoUsoForm({ productos, onSubmit }: ProductoUsoFormProps) {
+export function ProductoUsoForm({ productos, onSubmit, disabled = false }: ProductoUsoFormProps) {
   const [usos, setUsos] = useState<UsoProducto[]>([]);
   const [productoId, setProductoId] = useState("");
   const [cantidad, setCantidad] = useState("");
@@ -72,6 +73,7 @@ export function ProductoUsoForm({ productos, onSubmit }: ProductoUsoFormProps) {
       <button
         type="button"
         onClick={handleFinalizar}
+        disabled={disabled}
         className="rounded bg-green-600 px-4 py-2 text-white"
       >
         Finalizar
