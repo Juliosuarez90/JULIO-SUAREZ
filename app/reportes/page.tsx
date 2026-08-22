@@ -6,6 +6,7 @@ import {
   productosBajoStockMinimo,
 } from "@/lib/domain/reportes";
 import { RankingLavadores } from "@/components/RankingLavadores";
+import { ExportButtons } from "@/components/ExportButtons";
 
 export default async function ReportesPage() {
   const supabase = await createServerSupabaseClient();
@@ -46,6 +47,7 @@ export default async function ReportesPage() {
 
       <section>
         <h2 className="mb-2 text-lg font-medium">Historial de fallas</h2>
+        <ExportButtons fallas={historial} />
         <ul className="divide-y">
           {historial.map((f) => (
             <li key={f.id} className="py-2">
