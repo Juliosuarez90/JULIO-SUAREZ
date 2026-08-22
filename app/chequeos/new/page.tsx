@@ -5,11 +5,14 @@ import { useRouter } from "next/navigation";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { listarActivos } from "@/lib/domain/catalogos";
 import { crearChequeo } from "@/lib/domain/chequeos";
+import { registrarUsoProducto } from "@/lib/domain/productos";
+import { mapRowToCamelCase } from "@/lib/domain/casing";
 import { useCurrentUser } from "@/lib/auth/useCurrentUser";
 import { VehiculoPicker } from "@/components/VehiculoPicker";
 import { LavadoresPicker } from "@/components/LavadoresPicker";
 import { ChecklistForm } from "@/components/ChecklistForm";
-import type { ChequeoItemInput, PuntoChecklist } from "@/lib/domain/types";
+import { ProductoUsoForm } from "@/components/ProductoUsoForm";
+import type { ChequeoItemInput, Producto, PuntoChecklist } from "@/lib/domain/types";
 
 export default function NuevoChequeoPage() {
   const router = useRouter();
@@ -18,12 +21,17 @@ export default function NuevoChequeoPage() {
   const [tipoServicio, setTipoServicio] = useState("");
   const [lavadores, setLavadores] = useState<string[]>([]);
   const [puntos, setPuntos] = useState<PuntoChecklist[]>([]);
+  const [productos, setProductos] = useState<Producto[]>([]);
+  const [chequeoId, setChequeoId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const supabase = createBrowserSupabaseClient();
     listarActivos<PuntoChecklist>(supabase.from.bind(supabase), "puntos_checklist", "orden").then(
       setPuntos
+    );
+    listarActivos<Record<string, unknown>>(supabase.from.bind(supabase), "productos", "nombre").then(
+      (rows) => setProductos(rows.map((row) => mapRowToCamelCase<Producto>(row)))
     );
   }, []);
 
@@ -32,13 +40,27 @@ export default function NuevoChequeoPage() {
     setError(null);
     try {
       const supabase = createBrowserSupabaseClient();
-      const chequeoId = await crearChequeo(supabase, {
+      const id = await crearChequeo(supabase, {
         vehiculoId,
         tipoServicio,
         registradoPor: user.id,
         lavadores,
         items,
       });
+      setChequeoId(id);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+
+  async function handleProductosSubmit(usos: { productoId: string; cantidad: number }[]) {
+    if (!chequeoId) return;
+    setError(null);
+    try {
+      const supabase = createBrowserSupabaseClient();
+      for (const uso of usos) {
+        await registrarUsoProducto(supabase, chequeoId, uso.productoId, uso.cantidad);
+      }
       router.push(`/chequeos/${chequeoId}`);
     } catch (err) {
       setError((err as Error).message);
@@ -60,9 +82,10 @@ export default function NuevoChequeoPage() {
       </div>
       <LavadoresPicker value={lavadores} onChange={setLavadores} />
       {error && <p className="text-red-600">{error}</p>}
-      {vehiculoId && tipoServicio && lavadores.length > 0 && (
+      {vehiculoId && tipoServicio && lavadores.length > 0 && !chequeoId && (
         <ChecklistForm puntos={puntos} onSubmit={handleChecklistSubmit} />
       )}
+      {chequeoId && <ProductoUsoForm productos={productos} onSubmit={handleProductosSubmit} />}
     </main>
   );
 }
