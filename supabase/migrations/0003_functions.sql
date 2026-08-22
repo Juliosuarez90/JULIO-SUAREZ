@@ -75,3 +75,14 @@ begin
   where id = p_producto_id;
 end;
 $$;
+
+-- As with the table grants in 0001_init_schema.sql, recent Supabase
+-- Postgres images no longer auto-expose newly created functions in the
+-- `public` schema to the Data API roles without explicit GRANTs (matches
+-- the current Supabase Cloud default). Grant EXECUTE explicitly so these
+-- RPCs are actually callable through PostgREST/`supabase-js` as
+-- `authenticated`/`service_role`, not just directly in SQL.
+grant execute on function crear_chequeo(uuid, text, uuid, uuid[], jsonb)
+  to authenticated, service_role;
+grant execute on function registrar_uso_producto(uuid, uuid, numeric)
+  to authenticated, service_role;
