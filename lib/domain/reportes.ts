@@ -129,11 +129,13 @@ export async function fallasPorPuntoChecklist(
 }
 
 export async function productosBajoStockMinimo(supabase: SupabaseClient): Promise<Producto[]> {
-  const { data, error } = await supabase
-    .from("productos")
-    .select("*")
-    .eq("activo", true)
-    .filter("stock_actual", "lte", "stock_minimo");
+  // PostgREST's .filter()/.lte() compare a column against a scalar literal,
+  // not another column, so a column-vs-column comparison (stock_actual <=
+  // stock_minimo) cannot be expressed as a query-string filter here. Fetch
+  // active products and compare the two mapped fields in JS instead.
+  const { data, error } = await supabase.from("productos").select("*").eq("activo", true);
   if (error) throw new Error(error.message);
-  return (data ?? []).map((row) => mapRowToCamelCase<Producto>(row));
+  return (data ?? [])
+    .map((row) => mapRowToCamelCase<Producto>(row))
+    .filter((p) => p.stockActual <= p.stockMinimo);
 }

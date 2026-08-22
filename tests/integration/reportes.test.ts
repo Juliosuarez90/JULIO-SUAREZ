@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { createClient } from "@supabase/supabase-js";
 import { crearChequeo } from "@/lib/domain/chequeos";
-import { rankingFallasPorLavador } from "@/lib/domain/reportes";
+import { rankingFallasPorLavador, productosBajoStockMinimo } from "@/lib/domain/reportes";
 
 const supabase = createClient(
   process.env.SUPABASE_TEST_URL!,
@@ -87,5 +87,58 @@ describe("rankingFallasPorLavador", () => {
     const entradaB = ranking.find((r) => r.usuarioId === lavadorB);
     expect(entradaA?.totalFallas).toBe(1);
     expect(entradaB?.totalFallas).toBe(1);
+  });
+});
+
+describe("productosBajoStockMinimo", () => {
+  let productoBajoId: string;
+  let productoOkId: string;
+  const sufijo = Date.now();
+
+  beforeAll(async () => {
+    const { data: productoBajo } = await supabase
+      .from("productos")
+      .insert({
+        nombre: `Cera bajo stock ${sufijo}`,
+        unidad_medida: "litros",
+        stock_actual: 2,
+        stock_minimo: 5,
+      })
+      .select()
+      .single();
+    productoBajoId = productoBajo!.id;
+
+    const { data: productoOk } = await supabase
+      .from("productos")
+      .insert({
+        nombre: `Cera stock suficiente ${sufijo}`,
+        unidad_medida: "litros",
+        stock_actual: 50,
+        stock_minimo: 5,
+      })
+      .select()
+      .single();
+    productoOkId = productoOk!.id;
+  });
+
+  afterAll(async () => {
+    if (productoBajoId) {
+      await supabase.from("productos").delete().eq("id", productoBajoId);
+    }
+    if (productoOkId) {
+      await supabase.from("productos").delete().eq("id", productoOkId);
+    }
+  });
+
+  it("returns only active products whose stock is at or below the minimum", async () => {
+    const resultado = await productosBajoStockMinimo(supabase);
+
+    const bajo = resultado.find((p) => p.id === productoBajoId);
+    const ok = resultado.find((p) => p.id === productoOkId);
+
+    expect(bajo).toBeDefined();
+    expect(bajo?.stockActual).toBe(2);
+    expect(bajo?.stockMinimo).toBe(5);
+    expect(ok).toBeUndefined();
   });
 });
