@@ -46,7 +46,7 @@ export async function historialFallas(
 
 export interface RankingLavador {
   lavadorId: string;
-  totalFallas: number;
+  total: number;
 }
 
 export async function rankingFallasPorLavador(
@@ -97,8 +97,8 @@ export async function rankingFallasPorLavador(
   }
 
   return Array.from(conteo.entries())
-    .map(([lavadorId, totalFallas]) => ({ lavadorId, totalFallas }))
-    .sort((a, b) => b.totalFallas - a.totalFallas);
+    .map(([lavadorId, total]) => ({ lavadorId, total }))
+    .sort((a, b) => b.total - a.total);
 }
 
 export async function rankingExcelenciaPorLavador(
@@ -144,8 +144,8 @@ export async function rankingExcelenciaPorLavador(
   }
 
   return Array.from(conteo.entries())
-    .map(([lavadorId, totalFallas]) => ({ lavadorId, totalFallas }))
-    .sort((a, b) => b.totalFallas - a.totalFallas);
+    .map(([lavadorId, total]) => ({ lavadorId, total }))
+    .sort((a, b) => b.total - a.total);
 }
 
 interface FilaFallaConPunto {

@@ -65,12 +65,12 @@ export default async function ReportesPage() {
   const rankingConNombre = ranking.map((r) => ({
     id: r.lavadorId,
     nombre: nombrePorLavadorId.get(r.lavadorId) ?? r.lavadorId,
-    total: r.totalFallas,
+    total: r.total,
   }));
   const rankingExcelenciaConNombre = rankingExcelencia.map((r) => ({
     id: r.lavadorId,
     nombre: nombrePorLavadorId.get(r.lavadorId) ?? r.lavadorId,
-    total: r.totalFallas,
+    total: r.total,
   }));
 
   return (

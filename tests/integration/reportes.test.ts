@@ -116,8 +116,8 @@ describe("rankingFallasPorLavador", () => {
 
     const entradaA = ranking.find((r) => r.lavadorId === lavadorA);
     const entradaB = ranking.find((r) => r.lavadorId === lavadorB);
-    expect(entradaA?.totalFallas).toBe(1);
-    expect(entradaB?.totalFallas).toBe(1);
+    expect(entradaA?.total).toBe(1);
+    expect(entradaB?.total).toBe(1);
   });
 });
 
@@ -164,8 +164,8 @@ describe("rankingFallasPorLavador with several corregir items on one chequeo", (
 
     const ranking = await rankingFallasPorLavador(supabase, null, null);
 
-    expect(ranking.find((r) => r.lavadorId === lavadorC)?.totalFallas).toBe(2);
-    expect(ranking.find((r) => r.lavadorId === lavadorD)?.totalFallas).toBe(2);
+    expect(ranking.find((r) => r.lavadorId === lavadorC)?.total).toBe(2);
+    expect(ranking.find((r) => r.lavadorId === lavadorD)?.total).toBe(2);
   });
 });
 
@@ -352,7 +352,7 @@ describe("rankingExcelenciaPorLavador", () => {
 
     const ranking = await rankingExcelenciaPorLavador(supabase, null, null);
 
-    expect(ranking.find((r) => r.lavadorId === lavadorE)?.totalFallas).toBe(3);
-    expect(ranking.find((r) => r.lavadorId === lavadorF)?.totalFallas).toBe(3);
+    expect(ranking.find((r) => r.lavadorId === lavadorE)?.total).toBe(3);
+    expect(ranking.find((r) => r.lavadorId === lavadorF)?.total).toBe(3);
   });
 });
