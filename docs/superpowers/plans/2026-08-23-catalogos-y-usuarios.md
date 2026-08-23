@@ -2438,6 +2438,14 @@ describe("rankingExcelenciaPorLavador", () => {
 
   afterAll(async () => {
     for (const id of createdIds) {
+      const { data: items } = await supabase
+        .from("chequeo_items")
+        .select("id")
+        .eq("chequeo_id", id);
+      const itemIds = (items ?? []).map((i) => i.id);
+      if (itemIds.length > 0) {
+        await supabase.from("fallas").delete().in("chequeo_item_id", itemIds);
+      }
       await supabase.from("chequeos").delete().eq("id", id);
     }
     if (lavadorE) await supabase.from("lavadores").delete().eq("id", lavadorE);
