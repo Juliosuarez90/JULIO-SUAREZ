@@ -33,7 +33,9 @@ security definer
 set search_path = public, pg_temp
 as $$
 begin
-  insert into public.perfiles (id, es_master) values (new.id, false);
+  insert into public.perfiles (id, es_master)
+  values (new.id, false)
+  on conflict (id) do nothing;
   return new;
 end;
 $$;
@@ -41,3 +43,13 @@ $$;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
+
+-- Backfill: the trigger above only provisions perfiles rows for auth.users
+-- rows inserted AFTER this migration applies. Any real deployment already
+-- has at least one pre-existing account (the very account meant to become
+-- master), so without this backfill, docs/superpowers/marcar-master.md's
+-- `update perfiles set es_master = true where id = (...)` would silently
+-- affect 0 rows — there'd be no perfiles row to update yet.
+insert into public.perfiles (id)
+select id from auth.users
+on conflict (id) do nothing;
