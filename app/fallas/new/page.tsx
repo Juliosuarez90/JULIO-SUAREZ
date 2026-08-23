@@ -13,10 +13,11 @@ export default function FallaSueltaPage() {
     <main className="mx-auto max-w-2xl space-y-4 p-4">
       <h1 className="text-xl font-semibold">Reportar falla</h1>
       <VehiculoPicker value={vehiculoId ?? ""} onChange={setVehiculoId} />
+      {/* No hay listado de fallas en v1; el historial vive en /reportes. */}
       <FallaForm
         vehiculoId={vehiculoId}
         chequeoItemId={null}
-        onCreated={() => router.push("/fallas")}
+        onCreated={() => router.push("/reportes")}
       />
     </main>
   );

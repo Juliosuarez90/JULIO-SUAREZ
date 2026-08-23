@@ -25,7 +25,9 @@ export default function NuevoMantenimientoPage() {
 
   useEffect(() => {
     const supabase = createBrowserSupabaseClient();
-    listarActivos<Equipo>(supabase.from.bind(supabase), "equipos", "nombre").then(setEquipos);
+    listarActivos<Equipo>(supabase.from.bind(supabase), "equipos", "nombre")
+      .then(setEquipos)
+      .catch(() => setError("No se pudieron cargar los equipos"));
   }, []);
 
   useEffect(() => {
@@ -36,7 +38,16 @@ export default function NuevoMantenimientoPage() {
       .select("id, descripcion")
       .eq("equipo_id", equipoId)
       .eq("estado", "abierta")
-      .then(({ data }) => setFallasAbiertas((data as FallaAbierta[]) ?? []));
+      .then(
+        ({ data, error }) => {
+          if (error) {
+            setError("No se pudieron cargar las fallas abiertas del equipo");
+            return;
+          }
+          setFallasAbiertas((data as FallaAbierta[]) ?? []);
+        },
+        () => setError("No se pudieron cargar las fallas abiertas del equipo")
+      );
   }, [equipoId]);
 
   async function handleSubmit(e: React.FormEvent) {

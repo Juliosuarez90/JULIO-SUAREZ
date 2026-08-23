@@ -10,11 +10,22 @@ interface MantenimientoRow {
 
 export default async function MantenimientosPage() {
   const supabase = await createServerSupabaseClient();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("mantenimientos_equipo")
     .select("id, fecha, descripcion, equipos(nombre)")
     .order("fecha", { ascending: false });
   const mantenimientos = (data ?? []) as unknown as MantenimientoRow[];
+
+  if (error) {
+    return (
+      <main className="mx-auto max-w-3xl space-y-4 p-4">
+        <h1 className="text-xl font-semibold">Historial de mantenimientos</h1>
+        <p className="text-red-600">
+          No se pudo cargar el historial de mantenimientos. Intenta de nuevo más tarde.
+        </p>
+      </main>
+    );
+  }
 
   return (
     <main className="mx-auto max-w-3xl space-y-4 p-4">

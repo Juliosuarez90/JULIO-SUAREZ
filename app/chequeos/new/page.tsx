@@ -6,7 +6,6 @@ import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { listarActivos } from "@/lib/domain/catalogos";
 import { crearChequeo } from "@/lib/domain/chequeos";
 import { registrarUsoProducto } from "@/lib/domain/productos";
-import { mapRowToCamelCase } from "@/lib/domain/casing";
 import { useCurrentUser } from "@/lib/auth/useCurrentUser";
 import { VehiculoPicker } from "@/components/VehiculoPicker";
 import { LavadoresPicker } from "@/components/LavadoresPicker";
@@ -29,12 +28,12 @@ export default function NuevoChequeoPage() {
 
   useEffect(() => {
     const supabase = createBrowserSupabaseClient();
-    listarActivos<PuntoChecklist>(supabase.from.bind(supabase), "puntos_checklist", "orden").then(
-      setPuntos
-    );
-    listarActivos<Record<string, unknown>>(supabase.from.bind(supabase), "productos", "nombre").then(
-      (rows) => setProductos(rows.map((row) => mapRowToCamelCase<Producto>(row)))
-    );
+    listarActivos<PuntoChecklist>(supabase.from.bind(supabase), "puntos_checklist", "orden")
+      .then(setPuntos)
+      .catch(() => setError("No se pudieron cargar los puntos del checklist"));
+    listarActivos<Producto>(supabase.from.bind(supabase), "productos", "nombre")
+      .then(setProductos)
+      .catch(() => setError("No se pudieron cargar los productos"));
   }, []);
 
   async function handleChecklistSubmit(items: ChequeoItemInput[]) {
@@ -64,7 +63,9 @@ export default function NuevoChequeoPage() {
         await registrarUsoProducto(supabase, chequeoId, uso.productoId, uso.cantidad);
       }
       clearDraft();
-      router.push(`/chequeos/${chequeoId}`);
+      // No hay página de detalle de chequeo en v1; los reportes son el lugar
+      // donde el trabajo recién registrado queda reflejado.
+      router.push("/reportes");
     } catch (err) {
       setError((err as Error).message);
     }

@@ -27,14 +27,21 @@ export function FallaForm({ vehiculoId, chequeoItemId, onCreated }: FallaFormPro
 
   useEffect(() => {
     const supabase = createBrowserSupabaseClient();
-    listarActivos<Equipo>(supabase.from.bind(supabase), "equipos", "nombre").then(setEquipos);
-    listarActivos<Producto>(supabase.from.bind(supabase), "productos", "nombre").then(setProductos);
+    listarActivos<Equipo>(supabase.from.bind(supabase), "equipos", "nombre")
+      .then(setEquipos)
+      .catch(() => setError("No se pudieron cargar los equipos"));
+    listarActivos<Producto>(supabase.from.bind(supabase), "productos", "nombre")
+      .then(setProductos)
+      .catch(() => setError("No se pudieron cargar los productos"));
   }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!user) return;
     setError(null);
+    if (!user) {
+      setError("No se pudo identificar tu sesión, vuelve a iniciar sesión");
+      return;
+    }
     try {
       const supabase = createBrowserSupabaseClient();
       const fallaId = await crearFalla(
