@@ -172,12 +172,18 @@ de Supabase, que **nunca** puede llegar al navegador. El flujo:
 2. El formulario llama a una Next.js Route Handler
    (`app/api/usuarios/route.ts`, `POST`) — nunca a Supabase directamente
    desde el cliente para esta operación.
-3. La Route Handler: (a) lee la sesión del usuario que llama con
-   `createServerSupabaseClient()` (cliente normal, respeta RLS); (b)
-   consulta `perfiles.es_master` para ese usuario; si no es `true`,
-   responde `403` sin tocar nada más; (c) si es master, usa un cliente
-   separado construido con `SUPABASE_SERVICE_ROLE_KEY` (variable de
-   entorno solo de servidor, nunca `NEXT_PUBLIC_*`) para llamar
+3. La Route Handler: (a) extrae el token del header `Authorization: Bearer
+   <access_token>` que envía el cliente y lo valida con
+   `auth.getUser(token)` usando un cliente construido con la anon key
+   (no lectura de sesión vía cookie/`@supabase/ssr` — un test de
+   integración con `fetch` crudo no puede fabricar el formato de cookie
+   que usa `@supabase/ssr`, así que el token se manda explícito en el
+   header); (b) vuelve a consultar `perfiles.es_master` para ese usuario
+   usando ese mismo cliente scoped al token (respeta RLS); si no es
+   `true`, responde `403` sin tocar nada más; (c) si es master, usa un
+   cliente separado construido con `SUPABASE_SERVICE_ROLE_KEY` (variable
+   de entorno solo de servidor, nunca `NEXT_PUBLIC_*`) — reservado solo
+   para esta llamada — para invocar
    `auth.admin.createUser({ email, password, email_confirm: true })`.
 4. El trigger de la sección 3.4 crea automáticamente el `perfiles` row
    (`es_master: false`) para la cuenta nueva — no hace falta hacerlo a
