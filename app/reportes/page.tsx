@@ -114,7 +114,9 @@ export default async function ReportesPage({
               <tbody>
                 {historialVehiculos.map((h) => (
                   <tr key={h.id} className="border-t">
-                    <td className="pr-4 py-1">{new Date(h.fecha).toLocaleString("es-VE")}</td>
+                    <td className="pr-4 py-1">
+                      {new Date(h.fecha).toLocaleString("es-VE", { timeZone: "America/Caracas" })}
+                    </td>
                     <td className="pr-4 py-1">
                       {h.vehiculo.placa} — {h.vehiculo.marcaModelo}
                     </td>
