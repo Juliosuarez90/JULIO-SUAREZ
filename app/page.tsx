@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { LogoutButton } from "@/components/LogoutButton";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 const OPERACION = [
   { href: "/chequeos/new", titulo: "Nuevo chequeo de lavado" },
@@ -15,9 +16,26 @@ const CATALOGOS = [
   { href: "/catalogos/productos", titulo: "Productos" },
   { href: "/catalogos/equipos", titulo: "Equipos" },
   { href: "/catalogos/checklist", titulo: "Puntos del checklist" },
+  { href: "/catalogos/tipos-servicio", titulo: "Tipos de servicio" },
+  { href: "/catalogos/lavadores", titulo: "Lavadores" },
 ];
 
-export default function Home() {
+export default async function Home() {
+  const supabase = await createServerSupabaseClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  let esMaster = false;
+  if (user) {
+    const { data: perfil } = await supabase
+      .from("perfiles")
+      .select("es_master")
+      .eq("id", user.id)
+      .single();
+    esMaster = perfil?.es_master ?? false;
+  }
+
   return (
     <main className="mx-auto max-w-2xl space-y-8 p-4">
       <div className="flex items-center justify-between">
@@ -35,6 +53,13 @@ export default function Home() {
               </Link>
             </li>
           ))}
+          {esMaster && (
+            <li className="py-2">
+              <Link href="/usuarios/nuevo" className="text-blue-600 underline">
+                Crear usuario
+              </Link>
+            </li>
+          )}
         </ul>
       </section>
 
