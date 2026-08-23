@@ -993,13 +993,26 @@ git commit -m "feat: require an encargado per chequeo, wired through crear_chequ
 
 - [ ] **Step 1: Write the failing integration test**
 
-Append to `tests/integration/reportes.test.ts` (new `describe` block,
-after the `rankingExcelenciaPorLavador` block — this file already
-imports `crearChequeo` and has `supabase` at module scope, both reusable
-here):
+First, add `historialChequeos` to the existing import from
+`@/lib/domain/reportes` at the top of `tests/integration/reportes.test.ts`
+(do not add a second, separate import statement mid-file — merge it into
+the existing one):
 
 ```ts
-import { historialChequeos } from "@/lib/domain/reportes";
+import {
+  rankingFallasPorLavador,
+  productosBajoStockMinimo,
+  totalesProductosUsados,
+  rankingExcelenciaPorLavador,
+  historialChequeos,
+} from "@/lib/domain/reportes";
+```
+
+Then append this new `describe` block to the end of the file, after the
+`rankingExcelenciaPorLavador` block — this file already imports
+`crearChequeo` and has `supabase` at module scope, both reusable here:
+
+```ts
 
 describe("historialChequeos", () => {
   let vehiculoHist: string;
