@@ -14,30 +14,41 @@ let createdUserId: string | null = null;
 
 beforeAll(async () => {
   const masterEmail = `master-api-${Date.now()}@lavado.test`;
-  const { data: master } = await supabase.auth.admin.createUser({
+  const { data: master, error: masterCreateError } = await supabase.auth.admin.createUser({
     email: masterEmail,
     password: "clave-segura-123",
     email_confirm: true,
   });
+  expect(masterCreateError).toBeNull();
   masterId = master!.user!.id;
-  await supabase.from("perfiles").update({ es_master: true }).eq("id", masterId);
-  const { data: masterSession } = await supabase.auth.signInWithPassword({
+
+  const { error: masterUpdateError } = await supabase
+    .from("perfiles")
+    .update({ es_master: true })
+    .eq("id", masterId);
+  expect(masterUpdateError).toBeNull();
+
+  const { data: masterSession, error: masterSignInError } = await supabase.auth.signInWithPassword({
     email: masterEmail,
     password: "clave-segura-123",
   });
+  expect(masterSignInError).toBeNull();
   masterAccessToken = masterSession!.session!.access_token;
 
   const noMasterEmail = `no-master-api-${Date.now()}@lavado.test`;
-  const { data: noMaster } = await supabase.auth.admin.createUser({
+  const { data: noMaster, error: noMasterCreateError } = await supabase.auth.admin.createUser({
     email: noMasterEmail,
     password: "clave-segura-123",
     email_confirm: true,
   });
+  expect(noMasterCreateError).toBeNull();
   noMasterId = noMaster!.user!.id;
-  const { data: noMasterSession } = await supabase.auth.signInWithPassword({
+
+  const { data: noMasterSession, error: noMasterSignInError } = await supabase.auth.signInWithPassword({
     email: noMasterEmail,
     password: "clave-segura-123",
   });
+  expect(noMasterSignInError).toBeNull();
   noMasterAccessToken = noMasterSession!.session!.access_token;
 });
 
