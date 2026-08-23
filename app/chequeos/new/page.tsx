@@ -9,6 +9,7 @@ import { useCurrentUser } from "@/lib/auth/useCurrentUser";
 import { VehiculoPicker } from "@/components/VehiculoPicker";
 import { LavadoresPicker } from "@/components/LavadoresPicker";
 import { ChecklistForm } from "@/components/ChecklistForm";
+import { TipoServicioPicker } from "@/components/TipoServicioPicker";
 import { useSubmitOnce } from "@/lib/forms/useSubmitOnce";
 import { useDraft } from "@/lib/forms/useDraft";
 import type { ChequeoItemInput, PuntoChecklist } from "@/lib/domain/types";
@@ -58,15 +59,10 @@ export default function NuevoChequeoPage() {
     <main className="mx-auto max-w-2xl space-y-4 p-4">
       <h1 className="text-xl font-semibold">Nuevo chequeo de lavado</h1>
       <VehiculoPicker value={vehiculoId} onChange={setVehiculoId} />
-      <div>
-        <label htmlFor="tipoServicio">Tipo de servicio</label>
-        <input
-          id="tipoServicio"
-          value={draft.tipoServicio}
-          onChange={(e) => setDraft({ tipoServicio: e.target.value })}
-          className="mt-1 w-full rounded border p-2"
-        />
-      </div>
+      <TipoServicioPicker
+        value={draft.tipoServicio}
+        onChange={(nombre) => setDraft({ tipoServicio: nombre })}
+      />
       <LavadoresPicker value={lavadores} onChange={setLavadores} />
       {error && <p className="text-red-600">{error}</p>}
       {vehiculoId && draft.tipoServicio && lavadores.length > 0 && (
