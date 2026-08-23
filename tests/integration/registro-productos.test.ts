@@ -38,12 +38,13 @@ beforeAll(async () => {
   productoId = producto!.id;
 
   const ahora = new Date();
+  const hace1h = new Date(ahora.getTime() - 1 * 60 * 60 * 1000);
   const hace2h = new Date(ahora.getTime() - 2 * 60 * 60 * 1000);
   const hace20h = new Date(ahora.getTime() - 20 * 60 * 60 * 1000);
 
   const { data: c1 } = await supabase
     .from("chequeos")
-    .insert({ vehiculo_id: vehiculoId, tipo_servicio: "Lavado completo", registrado_por: usuarioId, fecha_hora: hace2h.toISOString() })
+    .insert({ vehiculo_id: vehiculoId, tipo_servicio: "Lavado completo", registrado_por: usuarioId, fecha_hora: hace1h.toISOString() })
     .select()
     .single();
   chequeoReciente = c1!.id;
