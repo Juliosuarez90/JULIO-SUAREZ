@@ -3,6 +3,7 @@ export interface Vehiculo {
   placa: string;
   marcaModelo: string;
   tipo: string;
+  color: string;
   activo: boolean;
 }
 

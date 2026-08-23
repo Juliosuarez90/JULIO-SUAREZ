@@ -13,8 +13,9 @@ export default function VehiculosPage() {
         { nombre: "placa", etiqueta: "Placa" },
         { nombre: "marca_modelo", etiqueta: "Marca / Modelo" },
         { nombre: "tipo", etiqueta: "Tipo" },
+        { nombre: "color", etiqueta: "Color" },
       ]}
-      renderFila={(v) => `${v.placa} — ${v.marcaModelo}`}
+      renderFila={(v) => `${v.placa} — ${v.marcaModelo} (${v.color})`}
     />
   );
 }
