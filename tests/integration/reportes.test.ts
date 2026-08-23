@@ -5,6 +5,7 @@ import {
   rankingFallasPorLavador,
   productosBajoStockMinimo,
   totalesProductosUsados,
+  rankingExcelenciaPorLavador,
 } from "@/lib/domain/reportes";
 import { registrarUsoProducto } from "@/lib/domain/productos";
 
@@ -286,5 +287,64 @@ describe("totalesProductosUsados", () => {
 
     const totales = await totalesProductosUsados(supabase, desde, hasta);
     expect(totales.find((t) => t.productoId === productoId)).toBeUndefined();
+  });
+});
+
+describe("rankingExcelenciaPorLavador", () => {
+  let lavadorE: string;
+  let lavadorF: string;
+  let registradorId2: string;
+  const createdIds: string[] = [];
+
+  beforeAll(async () => {
+    const { data: lavE } = await supabase
+      .from("lavadores")
+      .insert({ nombre: `Lavador E ${Date.now()}` })
+      .select()
+      .single();
+    lavadorE = lavE!.id;
+
+    const { data: lavF } = await supabase
+      .from("lavadores")
+      .insert({ nombre: `Lavador F ${Date.now()}` })
+      .select()
+      .single();
+    lavadorF = lavF!.id;
+
+    const { data: registrador } = await supabase.auth.admin.createUser({
+      email: `registrador-exc-${Date.now()}@lavado.test`,
+      password: "clave-segura-123",
+      email_confirm: true,
+    });
+    registradorId2 = registrador!.user!.id;
+  });
+
+  afterAll(async () => {
+    for (const id of createdIds) {
+      await supabase.from("chequeos").delete().eq("id", id);
+    }
+    if (lavadorE) await supabase.from("lavadores").delete().eq("id", lavadorE);
+    if (lavadorF) await supabase.from("lavadores").delete().eq("id", lavadorF);
+    if (registradorId2) await supabase.auth.admin.deleteUser(registradorId2);
+  });
+
+  it("cuenta un excelente por cada lavador del chequeo, sumando entre varios puntos", async () => {
+    const chequeoId = await crearChequeo(supabase, {
+      vehiculoId,
+      tipoServicio: "Lavado completo",
+      registradoPor: registradorId2,
+      lavadores: [lavadorE, lavadorF],
+      items: puntoIds.map((puntoChecklistId, i) => ({
+        puntoChecklistId,
+        resultado: i < 3 ? ("excelente" as const) : ("corregir" as const),
+        descripcionFalla: i < 3 ? undefined : `Falla en punto ${i + 1}`,
+      })),
+    });
+    createdIds.push(chequeoId);
+
+    const ranking = await rankingExcelenciaPorLavador(supabase, null, null);
+
+    expect(ranking.find((r) => r.lavadorId === lavadorE)?.totalFallas).toBe(3);
+    expect(ranking.find((r) => r.lavadorId === lavadorF)?.totalFallas).toBe(3);
   });
 });

@@ -101,6 +101,53 @@ export async function rankingFallasPorLavador(
     .sort((a, b) => b.totalFallas - a.totalFallas);
 }
 
+export async function rankingExcelenciaPorLavador(
+  supabase: SupabaseClient,
+  desde: string | null,
+  hasta: string | null
+): Promise<RankingLavador[]> {
+  let chequeosQuery = supabase.from("chequeos").select("id");
+  if (desde) chequeosQuery = chequeosQuery.gte("fecha_hora", desde);
+  if (hasta) chequeosQuery = chequeosQuery.lte("fecha_hora", hasta);
+
+  const { data: chequeos, error: chequeosError } = await chequeosQuery;
+  if (chequeosError) throw new Error(chequeosError.message);
+  if (!chequeos || chequeos.length === 0) return [];
+
+  const chequeoIds = chequeos.map((c) => c.id as string);
+  const { data: items, error: itemsError } = await supabase
+    .from("chequeo_items")
+    .select("chequeo_id")
+    .eq("resultado", "excelente")
+    .in("chequeo_id", chequeoIds);
+  if (itemsError) throw new Error(itemsError.message);
+  if (!items || items.length === 0) return [];
+
+  const { data: lavadores, error: lavadoresError } = await supabase
+    .from("chequeo_lavadores")
+    .select("chequeo_id, lavador_id")
+    .in("chequeo_id", chequeoIds);
+  if (lavadoresError) throw new Error(lavadoresError.message);
+
+  const lavadoresPorChequeo = new Map<string, string[]>();
+  for (const l of lavadores ?? []) {
+    const lista = lavadoresPorChequeo.get(l.chequeo_id) ?? [];
+    lista.push(l.lavador_id);
+    lavadoresPorChequeo.set(l.chequeo_id, lista);
+  }
+
+  const conteo = new Map<string, number>();
+  for (const item of items) {
+    for (const lavadorId of lavadoresPorChequeo.get(item.chequeo_id as string) ?? []) {
+      conteo.set(lavadorId, (conteo.get(lavadorId) ?? 0) + 1);
+    }
+  }
+
+  return Array.from(conteo.entries())
+    .map(([lavadorId, totalFallas]) => ({ lavadorId, totalFallas }))
+    .sort((a, b) => b.totalFallas - a.totalFallas);
+}
+
 interface FilaFallaConPunto {
   chequeo_items: {
     punto_checklist_id: string;

@@ -5,6 +5,7 @@ import {
   fallasPorPuntoChecklist,
   productosBajoStockMinimo,
   totalesProductosUsados,
+  rankingExcelenciaPorLavador,
 } from "@/lib/domain/reportes";
 import { RankingLavadores } from "@/components/RankingLavadores";
 import { ExportButtons } from "@/components/ExportButtons";
@@ -28,18 +29,20 @@ export default async function ReportesPage() {
   let porPunto: Awaited<ReturnType<typeof fallasPorPuntoChecklist>>;
   let stockBajo: Awaited<ReturnType<typeof productosBajoStockMinimo>>;
   let totalesProductos: Awaited<ReturnType<typeof totalesProductosUsados>>;
+  let rankingExcelencia: Awaited<ReturnType<typeof rankingExcelenciaPorLavador>>;
   let lavadoresData: { id: string; nombre: string }[];
 
   // Server Component: an unhandled throw from any of these queries would
   // 500 the whole page. There is no error.tsx boundary in this app, so degrade
   // inline instead.
   try {
-    [historial, ranking, porPunto, stockBajo, totalesProductos] = await Promise.all([
+    [historial, ranking, porPunto, stockBajo, totalesProductos, rankingExcelencia] = await Promise.all([
       historialFallas(supabase, { desde: desdeISO, hasta: hastaISO }),
       rankingFallasPorLavador(supabase, desdeISO, hastaISO),
       fallasPorPuntoChecklist(supabase),
       productosBajoStockMinimo(supabase),
       totalesProductosUsados(supabase, desdeISO, hastaISO),
+      rankingExcelenciaPorLavador(supabase, desdeISO, hastaISO),
     ]);
 
     const { data, error: lavadoresError } = await supabase
@@ -64,6 +67,11 @@ export default async function ReportesPage() {
     nombre: nombrePorLavadorId.get(r.lavadorId) ?? r.lavadorId,
     total: r.totalFallas,
   }));
+  const rankingExcelenciaConNombre = rankingExcelencia.map((r) => ({
+    id: r.lavadorId,
+    nombre: nombrePorLavadorId.get(r.lavadorId) ?? r.lavadorId,
+    total: r.totalFallas,
+  }));
 
   return (
     <main className="mx-auto max-w-4xl space-y-8 p-4">
@@ -75,6 +83,11 @@ export default async function ReportesPage() {
       <section>
         <h2 className="mb-2 text-lg font-medium">Ranking de fallas por lavador</h2>
         <RankingLavadores ranking={rankingConNombre} />
+      </section>
+
+      <section>
+        <h2 className="mb-2 text-lg font-medium">Mejor lavador (más Excelente)</h2>
+        <RankingLavadores ranking={rankingExcelenciaConNombre} columnaTotal="Excelentes" />
       </section>
 
       <section>
