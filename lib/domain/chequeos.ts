@@ -19,9 +19,9 @@ export async function crearChequeo(
     p_items: input.items.map((item) => ({
       punto_checklist_id: item.puntoChecklistId,
       resultado: item.resultado,
-      nota_pertenencias: item.notaPertenencias ?? null,
       descripcion_falla: item.descripcionFalla ?? null,
     })),
+    p_notas_pertenencias: input.notasPertenencias ?? null,
   });
 
   if (error) throw new Error(error.message);

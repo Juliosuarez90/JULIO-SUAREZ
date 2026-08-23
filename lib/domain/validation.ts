@@ -33,12 +33,12 @@ export const crearChequeoSchema = z.object({
   tipoServicio: z.string().min(1, "El tipo de servicio es obligatorio"),
   registradoPor: z.string().min(1),
   lavadores: z.array(z.string()).min(1, "Debe indicar al menos un lavador"),
+  notasPertenencias: z.string().optional(),
   items: z
     .array(
       z.object({
         puntoChecklistId: z.string().min(1),
         resultado: z.enum(["excelente", "corregir"]),
-        notaPertenencias: z.string().optional(),
         descripcionFalla: z.string().optional(),
       })
     )

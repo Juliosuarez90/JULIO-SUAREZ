@@ -30,7 +30,7 @@ export default function NuevoChequeoPage() {
       .catch(() => setError("No se pudieron cargar los puntos del checklist"));
   }, []);
 
-  async function handleChecklistSubmit(items: ChequeoItemInput[]) {
+  async function handleChecklistSubmit(items: ChequeoItemInput[], notasPertenencias?: string) {
     if (!user) return;
     setError(null);
     try {
@@ -41,6 +41,7 @@ export default function NuevoChequeoPage() {
         registradoPor: user.id,
         lavadores,
         items,
+        notasPertenencias,
       });
       clearDraft();
       // No hay página de detalle de chequeo en v1; los reportes son el lugar

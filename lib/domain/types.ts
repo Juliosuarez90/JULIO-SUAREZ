@@ -47,7 +47,6 @@ export type ResultadoChecklist = "excelente" | "corregir";
 export interface ChequeoItemInput {
   puntoChecklistId: string;
   resultado: ResultadoChecklist;
-  notaPertenencias?: string;
   descripcionFalla?: string;
 }
 
@@ -57,6 +56,7 @@ export interface CrearChequeoInput {
   registradoPor: string;
   lavadores: string[];
   items: ChequeoItemInput[];
+  notasPertenencias?: string;
 }
 
 export interface FallaInput {
