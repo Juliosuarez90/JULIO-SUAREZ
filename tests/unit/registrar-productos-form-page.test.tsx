@@ -18,8 +18,20 @@ vi.mock("@/lib/domain/catalogos", () => ({
   ]),
 }));
 
+const chequeoSingle = vi.fn().mockResolvedValue({
+  data: { tipo_servicio: "Lavado completo", vehiculos: { placa: "ABC123" } },
+  error: null,
+});
 vi.mock("@/lib/supabase/client", () => ({
-  createBrowserSupabaseClient: () => ({ from: vi.fn() }),
+  createBrowserSupabaseClient: () => ({
+    from: vi.fn(() => ({
+      select: vi.fn(() => ({
+        eq: vi.fn(() => ({
+          single: chequeoSingle,
+        })),
+      })),
+    })),
+  }),
 }));
 
 import RegistrarProductosFormPage from "@/app/productos/registrar/[chequeoId]/page";
@@ -39,5 +51,11 @@ describe("RegistrarProductosFormPage", () => {
       expect(registrarUsoProducto).toHaveBeenCalledWith(expect.anything(), "chq-1", "prod-1", 120)
     );
     await waitFor(() => expect(push).toHaveBeenCalledWith("/productos/registrar"));
+  });
+
+  it("muestra la placa y el tipo de servicio del chequeo", async () => {
+    render(<RegistrarProductosFormPage />);
+
+    await waitFor(() => expect(screen.getByText(/ABC123 — Lavado completo/)).toBeInTheDocument());
   });
 });

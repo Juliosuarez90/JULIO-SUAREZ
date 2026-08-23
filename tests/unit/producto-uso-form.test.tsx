@@ -41,4 +41,17 @@ describe("ProductoUsoForm", () => {
       { productoId: "prod-2", cantidad: 1.5 },
     ]);
   });
+
+  it("does not add to the list when no product is selected", () => {
+    const onSubmit = vi.fn();
+    render(<ProductoUsoForm productos={productos} onSubmit={onSubmit} />);
+
+    fireEvent.change(screen.getByLabelText(/cantidad/i), { target: { value: "3" } });
+    fireEvent.click(screen.getByRole("button", { name: /agregar producto/i }));
+
+    fireEvent.click(screen.getByRole("button", { name: /finalizar/i }));
+
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(onSubmit).toHaveBeenCalledWith([]);
+  });
 });

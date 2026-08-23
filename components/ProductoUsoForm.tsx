@@ -21,6 +21,7 @@ export function ProductoUsoForm({ productos, onSubmit, disabled = false }: Produ
 
   function handleAdd(e: React.FormEvent) {
     e.preventDefault();
+    if (!productoId || Number(cantidad) <= 0) return;
     setUsos([...usos, { productoId, cantidad: Number(cantidad) }]);
     setProductoId("");
     setCantidad("");
