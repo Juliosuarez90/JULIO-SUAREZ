@@ -7,10 +7,14 @@ const supabase = createClient(
 );
 
 let vehiculoId: string;
+let vehiculoId2: string;
 
 afterAll(async () => {
   if (vehiculoId) {
     await supabase.from("vehiculos").delete().eq("id", vehiculoId);
+  }
+  if (vehiculoId2) {
+    await supabase.from("vehiculos").delete().eq("id", vehiculoId2);
   }
 });
 
@@ -42,6 +46,6 @@ describe("vehiculos.color", () => {
 
     expect(error).toBeNull();
     expect(data?.color).toBe("");
-    if (data?.id) await supabase.from("vehiculos").delete().eq("id", data.id);
+    vehiculoId2 = data!.id;
   });
 });
