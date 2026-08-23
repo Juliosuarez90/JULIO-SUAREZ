@@ -9,6 +9,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
+    "test:integration": "dotenv -e .env.test.local -- vitest run",
     "test:watch": "vitest"
   },
   "dependencies": {

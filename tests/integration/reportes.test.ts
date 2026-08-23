@@ -90,6 +90,61 @@ describe("rankingFallasPorLavador", () => {
   });
 });
 
+describe("rankingFallasPorLavador with several corregir items on one chequeo", () => {
+  // Deliberately uses its own pair of lavadores: the ranking is computed over
+  // every falla in the window, so reusing lavadorA/lavadorB would change the
+  // totals asserted by the test above depending on execution order.
+  let lavadorC: string;
+  let lavadorD: string;
+
+  beforeAll(async () => {
+    const { data: userC } = await supabase.auth.admin.createUser({
+      email: `lavador-c-${Date.now()}@lavado.test`,
+      password: "clave-segura-123",
+      email_confirm: true,
+    });
+    lavadorC = userC!.user!.id;
+
+    const { data: userD } = await supabase.auth.admin.createUser({
+      email: `lavador-d-${Date.now()}@lavado.test`,
+      password: "clave-segura-123",
+      email_confirm: true,
+    });
+    lavadorD = userD!.user!.id;
+  });
+
+  afterAll(async () => {
+    if (lavadorC) await supabase.auth.admin.deleteUser(lavadorC);
+    if (lavadorD) await supabase.auth.admin.deleteUser(lavadorD);
+  });
+
+  it("counts one failure per corregir item for every lavador on that chequeo", async () => {
+    // Two points marked "corregir" on a single chequeo produce two `fallas`
+    // rows, and each falla contributes +1 to every lavador who worked that
+    // chequeo — so two shared lavadores each end up at 2, not 1. This is the
+    // intended reading of "one failure per lavador per corregir item"; the
+    // test exists to pin the behaviour down, since it was previously untested
+    // and the spec was ambiguous about it.
+    const chequeoId = await crearChequeo(supabase, {
+      vehiculoId,
+      tipoServicio: "Lavado completo",
+      registradoPor: lavadorC,
+      lavadores: [lavadorC, lavadorD],
+      items: puntoIds.map((puntoChecklistId, i) => ({
+        puntoChecklistId,
+        resultado: i < 2 ? ("corregir" as const) : ("excelente" as const),
+        descripcionFalla: i < 2 ? `Falla registrada en el punto ${i + 1}` : undefined,
+      })),
+    });
+    createdChequeoIds.push(chequeoId);
+
+    const ranking = await rankingFallasPorLavador(supabase, null, null);
+
+    expect(ranking.find((r) => r.usuarioId === lavadorC)?.totalFallas).toBe(2);
+    expect(ranking.find((r) => r.usuarioId === lavadorD)?.totalFallas).toBe(2);
+  });
+});
+
 describe("productosBajoStockMinimo", () => {
   let productoBajoId: string;
   let productoOkId: string;
