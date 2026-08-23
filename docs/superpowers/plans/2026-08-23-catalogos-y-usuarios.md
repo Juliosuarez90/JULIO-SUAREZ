@@ -96,14 +96,12 @@ describe("vehiculos.color", () => {
         tipo: "sedan",
         color: "Rojo",
       })
-      .select("color")
+      .select("id, color")
       .single();
 
     expect(error).toBeNull();
     expect(data?.color).toBe("Rojo");
-    vehiculoId = (
-      await supabase.from("vehiculos").select("id").eq("placa", `CL${Date.now()}`).single()
-    ).data?.id;
+    vehiculoId = data!.id;
   });
 
   it("una fila existente sin color explícito no falla (default vacío)", async () => {
@@ -121,12 +119,10 @@ describe("vehiculos.color", () => {
 });
 ```
 
-Note: the first test's `afterAll`-tracked `vehiculoId` lookup by
-re-querying on `placa` is fragile if you were to reuse this pattern
-elsewhere — for this task it's fine since both tests clean up their own
-rows inline/via `afterAll`, but Step 3's insert already returns `id` in
-its own response if you restructure; keep the test exactly as written
-above, don't optimize it.
+Note: `vehiculoId` is captured directly from the insert's own response
+(`data!.id`) — do not re-query by `placa` to find it, since a second
+`Date.now()` call at query time won't match the value used at insert
+time and the lookup would silently return nothing, leaking the row.
 
 - [ ] **Step 2: Run test to verify it fails**
 
