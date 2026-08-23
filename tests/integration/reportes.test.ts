@@ -19,6 +19,7 @@ let lavadorB: string;
 let lavadorC: string;
 let lavadorD: string;
 let registradorId: string;
+let encargadoId: string;
 let vehiculoId: string;
 let puntoIds: string[];
 const createdChequeoIds: string[] = [];
@@ -30,6 +31,13 @@ beforeAll(async () => {
     email_confirm: true,
   });
   registradorId = registrador!.user!.id;
+
+  const { data: encargado } = await supabase
+    .from("encargados")
+    .insert({ nombre: `Encargado RPT ${Date.now()}` })
+    .select()
+    .single();
+  encargadoId = encargado!.id;
 
   const { data: lavA } = await supabase
     .from("lavadores")
@@ -92,6 +100,9 @@ afterAll(async () => {
   if (lavadorD) {
     await supabase.from("lavadores").delete().eq("id", lavadorD);
   }
+  if (encargadoId) {
+    await supabase.from("encargados").delete().eq("id", encargadoId);
+  }
   if (registradorId) {
     await supabase.auth.admin.deleteUser(registradorId);
   }
@@ -104,6 +115,7 @@ describe("rankingFallasPorLavador", () => {
       tipoServicio: "Lavado completo",
       registradoPor: registradorId,
       lavadores: [lavadorA, lavadorB],
+      encargadoId,
       items: puntoIds.map((puntoChecklistId, i) => ({
         puntoChecklistId,
         resultado: i === 0 ? ("corregir" as const) : ("excelente" as const),
@@ -154,6 +166,7 @@ describe("rankingFallasPorLavador with several corregir items on one chequeo", (
       tipoServicio: "Lavado completo",
       registradoPor: registradorId,
       lavadores: [lavadorC, lavadorD],
+      encargadoId,
       items: puntoIds.map((puntoChecklistId, i) => ({
         puntoChecklistId,
         resultado: i < 2 ? ("corregir" as const) : ("excelente" as const),
@@ -227,6 +240,7 @@ describe("totalesProductosUsados", () => {
   let vehiculoId: string;
   let usuarioId: string;
   let chequeoId: string;
+  let encargadoIdLocal: string;
 
   beforeAll(async () => {
     const { data: producto } = await supabase
@@ -250,9 +264,16 @@ describe("totalesProductosUsados", () => {
     });
     usuarioId = usuario!.user!.id;
 
+    const { data: encargadoLocal } = await supabase
+      .from("encargados")
+      .insert({ nombre: `Encargado TP ${Date.now()}` })
+      .select()
+      .single();
+    encargadoIdLocal = encargadoLocal!.id;
+
     const { data: chequeo } = await supabase
       .from("chequeos")
-      .insert({ vehiculo_id: vehiculoId, tipo_servicio: "Lavado completo", registrado_por: usuarioId })
+      .insert({ vehiculo_id: vehiculoId, tipo_servicio: "Lavado completo", registrado_por: usuarioId, encargado_id: encargadoIdLocal })
       .select()
       .single();
     chequeoId = chequeo!.id;
@@ -266,6 +287,7 @@ describe("totalesProductosUsados", () => {
     await supabase.from("chequeos").delete().eq("id", chequeoId);
     await supabase.from("vehiculos").delete().eq("id", vehiculoId);
     await supabase.from("productos").delete().eq("id", productoId);
+    await supabase.from("encargados").delete().eq("id", encargadoIdLocal);
     await supabase.auth.admin.deleteUser(usuarioId);
   });
 
@@ -342,6 +364,7 @@ describe("rankingExcelenciaPorLavador", () => {
       tipoServicio: "Lavado completo",
       registradoPor: registradorId2,
       lavadores: [lavadorE, lavadorF],
+      encargadoId,
       items: puntoIds.map((puntoChecklistId, i) => ({
         puntoChecklistId,
         resultado: i < 3 ? ("excelente" as const) : ("corregir" as const),

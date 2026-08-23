@@ -11,6 +11,7 @@ const supabase = createClient(
 let usuarioId: string;
 let vehiculoId: string;
 let productoId: string;
+let encargadoId: string;
 let chequeoReciente: string;
 let chequeoConProducto: string;
 let chequeoViejo: string;
@@ -38,6 +39,13 @@ beforeAll(async () => {
     .single();
   productoId = producto!.id;
 
+  const { data: encargado } = await supabase
+    .from("encargados")
+    .insert({ nombre: `Encargado Prod ${Date.now()}` })
+    .select()
+    .single();
+  encargadoId = encargado!.id;
+
   const ahora = new Date();
   const hace1h = new Date(ahora.getTime() - 1 * 60 * 60 * 1000);
   const hace2h = new Date(ahora.getTime() - 2 * 60 * 60 * 1000);
@@ -45,21 +53,21 @@ beforeAll(async () => {
 
   const { data: c1 } = await supabase
     .from("chequeos")
-    .insert({ vehiculo_id: vehiculoId, tipo_servicio: "Lavado completo", registrado_por: usuarioId, fecha_hora: hace1h.toISOString() })
+    .insert({ vehiculo_id: vehiculoId, tipo_servicio: "Lavado completo", registrado_por: usuarioId, encargado_id: encargadoId, fecha_hora: hace1h.toISOString() })
     .select()
     .single();
   chequeoReciente = c1!.id;
 
   const { data: c2 } = await supabase
     .from("chequeos")
-    .insert({ vehiculo_id: vehiculoId, tipo_servicio: "Lavado básico", registrado_por: usuarioId, fecha_hora: hace2h.toISOString() })
+    .insert({ vehiculo_id: vehiculoId, tipo_servicio: "Lavado básico", registrado_por: usuarioId, encargado_id: encargadoId, fecha_hora: hace2h.toISOString() })
     .select()
     .single();
   chequeoConProducto = c2!.id;
 
   const { data: c3 } = await supabase
     .from("chequeos")
-    .insert({ vehiculo_id: vehiculoId, tipo_servicio: "Lavado completo", registrado_por: usuarioId, fecha_hora: hace20h.toISOString() })
+    .insert({ vehiculo_id: vehiculoId, tipo_servicio: "Lavado completo", registrado_por: usuarioId, encargado_id: encargadoId, fecha_hora: hace20h.toISOString() })
     .select()
     .single();
   chequeoViejo = c3!.id;
@@ -74,6 +82,7 @@ afterAll(async () => {
   await supabase.from("chequeos").delete().in("id", [chequeoReciente, chequeoConProducto, chequeoViejo]);
   await supabase.from("productos").delete().eq("id", productoId);
   await supabase.from("vehiculos").delete().eq("id", vehiculoId);
+  await supabase.from("encargados").delete().eq("id", encargadoId);
   await supabase.auth.admin.deleteUser(usuarioId);
 });
 
@@ -112,6 +121,7 @@ describe("registrarUsoProducto refleja en listarChequeosRecientes", () => {
   let vehiculoId: string;
   let productoId: string;
   let chequeoId: string;
+  let encargadoIdLocal: string;
 
   beforeAll(async () => {
     const { data: usuario } = await supabase.auth.admin.createUser({
@@ -135,9 +145,16 @@ describe("registrarUsoProducto refleja en listarChequeosRecientes", () => {
       .single();
     productoId = producto!.id;
 
+    const { data: encargadoLocal } = await supabase
+      .from("encargados")
+      .insert({ nombre: `Encargado WR ${Date.now()}` })
+      .select()
+      .single();
+    encargadoIdLocal = encargadoLocal!.id;
+
     const { data: chequeo } = await supabase
       .from("chequeos")
-      .insert({ vehiculo_id: vehiculoId, tipo_servicio: "Lavado completo", registrado_por: usuarioId })
+      .insert({ vehiculo_id: vehiculoId, tipo_servicio: "Lavado completo", registrado_por: usuarioId, encargado_id: encargadoIdLocal })
       .select()
       .single();
     chequeoId = chequeo!.id;
@@ -155,6 +172,9 @@ describe("registrarUsoProducto refleja en listarChequeosRecientes", () => {
     }
     if (productoId) {
       await supabase.from("productos").delete().eq("id", productoId);
+    }
+    if (encargadoIdLocal) {
+      await supabase.from("encargados").delete().eq("id", encargadoIdLocal);
     }
     if (usuarioId) {
       await supabase.auth.admin.deleteUser(usuarioId);

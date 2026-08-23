@@ -8,6 +8,7 @@ import { crearChequeo } from "@/lib/domain/chequeos";
 import { useCurrentUser } from "@/lib/auth/useCurrentUser";
 import { VehiculoPicker } from "@/components/VehiculoPicker";
 import { LavadoresPicker } from "@/components/LavadoresPicker";
+import { EncargadoPicker } from "@/components/EncargadoPicker";
 import { ChecklistForm } from "@/components/ChecklistForm";
 import { TipoServicioPicker } from "@/components/TipoServicioPicker";
 import { useSubmitOnce } from "@/lib/forms/useSubmitOnce";
@@ -20,6 +21,7 @@ export default function NuevoChequeoPage() {
   const [vehiculoId, setVehiculoId] = useState("");
   const [draft, setDraft, clearDraft] = useDraft("chequeo-nuevo", { tipoServicio: "" });
   const [lavadores, setLavadores] = useState<string[]>([]);
+  const [encargadoId, setEncargadoId] = useState("");
   const [puntos, setPuntos] = useState<PuntoChecklist[]>([]);
   const [error, setError] = useState<string | null>(null);
 
@@ -40,6 +42,7 @@ export default function NuevoChequeoPage() {
         tipoServicio: draft.tipoServicio,
         registradoPor: user.id,
         lavadores,
+        encargadoId,
         items,
         notasPertenencias,
       });
@@ -64,9 +67,10 @@ export default function NuevoChequeoPage() {
         value={draft.tipoServicio}
         onChange={(nombre) => setDraft({ tipoServicio: nombre })}
       />
+      <EncargadoPicker value={encargadoId} onChange={setEncargadoId} />
       <LavadoresPicker value={lavadores} onChange={setLavadores} />
       {error && <p className="text-red-600">{error}</p>}
-      {vehiculoId && draft.tipoServicio && lavadores.length > 0 && (
+      {vehiculoId && draft.tipoServicio && encargadoId && lavadores.length > 0 && (
         <ChecklistForm puntos={puntos} onSubmit={submitChecklistOnce} disabled={submittingChecklist} />
       )}
     </main>

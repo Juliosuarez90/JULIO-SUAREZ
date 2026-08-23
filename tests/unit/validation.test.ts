@@ -47,6 +47,7 @@ function buildChequeoPayload(overrideIndex?: number, overrideItem?: Record<strin
     tipoServicio: "completo",
     registradoPor: "user-1",
     lavadores: ["lavador-1"],
+    encargadoId: "encargado-1",
     items,
   };
 }

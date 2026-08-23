@@ -16,6 +16,7 @@ export async function crearChequeo(
     p_tipo_servicio: input.tipoServicio,
     p_registrado_por: input.registradoPor,
     p_lavadores: input.lavadores,
+    p_encargado_id: input.encargadoId,
     p_items: input.items.map((item) => ({
       punto_checklist_id: item.puntoChecklistId,
       resultado: item.resultado,

@@ -61,6 +61,7 @@ export interface CrearChequeoInput {
   tipoServicio: string;
   registradoPor: string;
   lavadores: string[];
+  encargadoId: string;
   items: ChequeoItemInput[];
   notasPertenencias?: string;
 }

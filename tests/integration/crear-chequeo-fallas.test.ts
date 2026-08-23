@@ -25,6 +25,7 @@ let testUserId: string;
 let testVehiculoId: string;
 let testPuntoId: string;
 let testLavadorId: string;
+let testEncargadoId: string;
 const createdChequeoIds: string[] = [];
 
 const TEST_EMAIL = `test-crear-chequeo-${Date.now()}@example.com`;
@@ -55,6 +56,14 @@ beforeAll(async () => {
     .single();
   if (lavadorError) throw lavadorError;
   testLavadorId = lavadorData!.id;
+
+  const { data: encargadoData, error: encargadoError } = await adminClient
+    .from("encargados")
+    .insert({ nombre: `Encargado CCF ${Date.now()}` })
+    .select("id")
+    .single();
+  if (encargadoError) throw encargadoError;
+  testEncargadoId = encargadoData!.id;
 
   const { data: puntoData, error: puntoError } = await adminClient
     .from("puntos_checklist")
@@ -110,6 +119,9 @@ afterAll(async () => {
   if (testLavadorId) {
     await adminClient.from("lavadores").delete().eq("id", testLavadorId);
   }
+  if (testEncargadoId) {
+    await adminClient.from("encargados").delete().eq("id", testEncargadoId);
+  }
   if (testUserId) {
     await adminClient.auth.admin.deleteUser(testUserId);
   }
@@ -126,6 +138,7 @@ describe("crear_chequeo RPC via the authenticated Data API path", () => {
         p_tipo_servicio: "completo",
         p_registrado_por: testUserId,
         p_lavadores: [testLavadorId],
+        p_encargado_id: testEncargadoId,
         p_items: [
           {
             punto_checklist_id: testPuntoId,
@@ -168,6 +181,7 @@ describe("crear_chequeo RPC via the authenticated Data API path", () => {
       p_tipo_servicio: "completo",
       p_registrado_por: testUserId,
       p_lavadores: [testLavadorId],
+      p_encargado_id: testEncargadoId,
       p_items: [
         {
           punto_checklist_id: testPuntoId,
@@ -194,6 +208,7 @@ describe("crear_chequeo RPC via the authenticated Data API path", () => {
       p_tipo_servicio: "completo",
       p_registrado_por: testUserId,
       p_lavadores: [testLavadorId],
+      p_encargado_id: testEncargadoId,
       p_items: [],
     });
 

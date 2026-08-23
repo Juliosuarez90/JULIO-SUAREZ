@@ -10,6 +10,7 @@ const supabase = createClient(
 let vehiculoId: string;
 let registradorId: string;
 let lavadorId: string;
+let encargadoId: string;
 let puntoIds: string[];
 const createdChequeoIds: string[] = [];
 
@@ -35,6 +36,13 @@ beforeAll(async () => {
     .single();
   lavadorId = lavador!.id;
 
+  const { data: encargado } = await supabase
+    .from("encargados")
+    .insert({ nombre: `Encargado LR ${Date.now()}` })
+    .select()
+    .single();
+  encargadoId = encargado!.id;
+
   const { data: puntos } = await supabase
     .from("puntos_checklist")
     .select("id")
@@ -56,6 +64,7 @@ afterAll(async () => {
   }
   if (vehiculoId) await supabase.from("vehiculos").delete().eq("id", vehiculoId);
   if (lavadorId) await supabase.from("lavadores").delete().eq("id", lavadorId);
+  if (encargadoId) await supabase.from("encargados").delete().eq("id", encargadoId);
   if (registradorId) await supabase.auth.admin.deleteUser(registradorId);
 });
 
@@ -76,6 +85,7 @@ describe("lavadores roster", () => {
       tipoServicio: "Lavado completo",
       registradoPor: registradorId,
       lavadores: [lavadorId],
+      encargadoId,
       items: puntoIds.map((puntoChecklistId) => ({
         puntoChecklistId,
         resultado: "excelente" as const,

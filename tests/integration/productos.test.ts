@@ -11,6 +11,7 @@ let productoId: string;
 let vehiculoId: string;
 let usuarioId: string;
 let chequeoId: string;
+let encargadoId: string;
 
 beforeAll(async () => {
   const { data: producto } = await supabase
@@ -34,9 +35,16 @@ beforeAll(async () => {
   });
   usuarioId = usuario!.user!.id;
 
+  const { data: encargado } = await supabase
+    .from("encargados")
+    .insert({ nombre: `Encargado PQ ${Date.now()}` })
+    .select()
+    .single();
+  encargadoId = encargado!.id;
+
   const { data: chequeo } = await supabase
     .from("chequeos")
-    .insert({ vehiculo_id: vehiculoId, tipo_servicio: "Lavado completo", registrado_por: usuarioId })
+    .insert({ vehiculo_id: vehiculoId, tipo_servicio: "Lavado completo", registrado_por: usuarioId, encargado_id: encargadoId })
     .select()
     .single();
   chequeoId = chequeo!.id;
@@ -55,6 +63,9 @@ afterAll(async () => {
   }
   if (productoId) {
     await supabase.from("productos").delete().eq("id", productoId);
+  }
+  if (encargadoId) {
+    await supabase.from("encargados").delete().eq("id", encargadoId);
   }
   if (usuarioId) {
     await supabase.auth.admin.deleteUser(usuarioId);
