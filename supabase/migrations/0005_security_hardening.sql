@@ -10,13 +10,10 @@
 --     execute it with the definer's privileges. Pinning
 --     `search_path = public, pg_temp` closes that.
 --
---  2. `usuarios_publicos` is a view over `auth.users`. Without
---     `security_invoker = on` it runs with the privileges of its owner
---     (postgres), which is what makes an unqualified view over an internal
---     schema a privilege-escalation surface. Marking it `security_invoker`
---     makes it run as the querying role instead, and the explicit grant is
---     what keeps it readable — the exposure is now a deliberate, visible
---     decision in code rather than a side effect of view ownership.
+--  2. `usuarios_publicos`, a view over `auth.users`, had an implicit grant to
+--     `authenticated` only. The grant is now explicit and names both roles
+--     that read it. See the long note at the bottom for why this migration
+--     deliberately does NOT mark the view `security_invoker = on`.
 --
 -- The function bodies are otherwise re-stated verbatim from
 -- 0003_functions.sql, with one behavioural addition noted inline
@@ -116,19 +113,44 @@ grant execute on function crear_chequeo(uuid, text, uuid, uuid[], jsonb)
 grant execute on function registrar_uso_producto(uuid, uuid, numeric)
   to authenticated, service_role;
 
--- Run the view as the querying role rather than as its owner.
-alter view usuarios_publicos set (security_invoker = on);
-
--- `security_invoker = on` moves the underlying auth.users read from the view
--- owner (postgres, which can read all of auth.users) to the querying role. By
--- default neither `authenticated` nor `service_role` has any privilege on
--- auth.users, so without the grant below this view would simply start raising
--- "permission denied for table users" for every caller — which would take the
--- lavadores picker, and with it the whole chequeo flow, down.
---
--- The grant is therefore column-level and covers exactly the two columns the
--- view already exposes. That is the point of the change: read access to
--- auth.users stops being an implicit consequence of who happens to own the
--- view and becomes an explicit, minimal, auditable grant of (id, email).
-grant select (id, email) on auth.users to authenticated, service_role;
+-- Make the view's exposure explicit: name both roles that actually read it
+-- (`authenticated` for the app via PostgREST, `service_role` for the
+-- integration suite and any server-side admin path) instead of relying on the
+-- single implicit grant it had before.
 grant select on usuarios_publicos to authenticated, service_role;
+
+-- ---------------------------------------------------------------------------
+-- NOT DONE HERE, DELIBERATELY: `alter view usuarios_publicos set
+-- (security_invoker = on)`.
+--
+-- The whole-branch review called for marking this view `security_invoker`, on
+-- the assumption that doing so changes only its security posture and not its
+-- behaviour. Verified against the local stack: that assumption does not hold
+-- on this schema, and applying it silently breaks the app.
+--
+--   * auth.users has RLS ENABLED with ZERO policies
+--     (pg_class.relrowsecurity = true, no rows in pg_policy).
+--   * `authenticated` does not have BYPASSRLS; `postgres` and `service_role`
+--     do.
+--
+-- So with security_invoker = on, the view returns rows for `service_role` and
+-- ZERO ROWS - no error, just silence - for `authenticated`. That empties
+-- LavadoresPicker, and because the chequeo flow is gated on
+-- `lavadores.length > 0`, the entire flow locks shut. It would also pass the
+-- whole test suite unnoticed, because the integration tests connect as
+-- `service_role` and therefore bypass RLS.
+--
+-- The two ways to keep security_invoker working would be to grant BYPASSRLS to
+-- `authenticated` (unacceptable) or to add an RLS policy to auth.users
+-- (writing migrations against Supabase's managed auth schema, which Supabase
+-- advises against and which a platform upgrade may clobber). Neither is a
+-- trade worth making for a posture change on a view whose exposure - the id
+-- and email of app users, to logged-in app users - is a deliberate design
+-- decision already.
+--
+-- The durable fix is the standard Supabase pattern: stop exposing auth.users
+-- at all, replacing this view with a `public.perfiles` table populated by a
+-- trigger on auth.users and protected by its own RLS policy. That is a data
+-- model change with a backfill, out of scope for a hardening migration, and
+-- is parked as a follow-up for the deployment task.
+-- ---------------------------------------------------------------------------
