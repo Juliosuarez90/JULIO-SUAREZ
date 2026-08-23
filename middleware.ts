@@ -38,5 +38,11 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|manifest.json|icons).*)"],
+  // API Route Handlers (/api/*) are excluded: they authenticate their own
+  // callers via an explicit `Authorization: Bearer <token>` header (see
+  // app/api/usuarios/route.ts), not via the `@supabase/ssr` session cookie
+  // this middleware reads. Without this exclusion, a cookie-less API
+  // request (the normal case for a bearer-token client) would get
+  // redirected to /login before ever reaching the route handler.
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|manifest.json|icons|api/).*)"],
 };
