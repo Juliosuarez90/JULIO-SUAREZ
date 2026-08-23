@@ -15,7 +15,7 @@ let chequeoId: string;
 beforeAll(async () => {
   const { data: producto } = await supabase
     .from("productos")
-    .insert({ nombre: "Shampoo", unidad_medida: "litros", stock_actual: 100, stock_minimo: 10 })
+    .insert({ nombre: `Shampoo Test ${Date.now()}`, unidad_medida: "litros", stock_actual: 100, stock_minimo: 10 })
     .select()
     .single();
   productoId = producto!.id;
