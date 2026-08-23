@@ -1335,7 +1335,7 @@ export function LavadoresPicker({ value, onChange }: LavadoresPickerProps) {
         type="button"
         onClick={() => setAgregando(!agregando)}
         className="mt-1 rounded border px-3 py-1"
-        aria-label="Agregar lavador"
+        title="Agregar lavador"
       >
         +
       </button>
