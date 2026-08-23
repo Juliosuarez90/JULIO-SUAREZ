@@ -31,7 +31,11 @@ export default async function RegistrarProductosPage() {
             <li key={c.id} className="flex items-center justify-between py-2">
               <Link href={`/productos/registrar/${c.id}`} className="text-blue-600 underline">
                 {c.placa} — {c.tipoServicio} —{" "}
-                {new Date(c.fechaHora).toLocaleTimeString("es-VE", { hour: "2-digit", minute: "2-digit" })}
+                {new Date(c.fechaHora).toLocaleTimeString("es-VE", {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                  timeZone: "America/Caracas",
+                })}
               </Link>
               <span>{c.tieneProductos ? "✅" : "pendiente"}</span>
             </li>
