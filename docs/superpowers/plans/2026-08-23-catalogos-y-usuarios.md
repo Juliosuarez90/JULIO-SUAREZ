@@ -1522,10 +1522,25 @@ Replace the block:
 ```
 
 with a query for lavador names and a mapped ranking, since
-`rankingFallasPorLavador` returns ids, not names:
+`rankingFallasPorLavador` returns ids, not names. This new query must go
+INSIDE the existing `try` block (right after the `Promise.all` call,
+before its closing brace) — not after it — with the same explicit error
+check every other query in that block uses, so a failure here degrades
+to the same error page instead of silently falling back to raw ids or
+risking an unhandled throw:
 
 ```ts
-  const { data: lavadoresData } = await supabase.from("lavadores").select("id, nombre");
+    const { data: lavadoresData, error: lavadoresError } = await supabase
+      .from("lavadores")
+      .select("id, nombre");
+    if (lavadoresError) throw new Error(lavadoresError.message);
+```
+
+Declare `let lavadoresData: { id: string; nombre: string }[];` alongside
+the other `let` declarations above the `try` block. After the `try/catch`
+block (same place as before), build the map and the mapped ranking:
+
+```ts
   const nombrePorLavadorId = new Map((lavadoresData ?? []).map((l) => [l.id, l.nombre as string]));
   const rankingConNombre = ranking.map((r) => ({
     id: r.lavadorId,
