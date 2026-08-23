@@ -12,7 +12,7 @@ El registro de uso de productos dejó de ser un paso obligatorio pegado al final
 del chequeo de lavado (que hace el chequeador, afuera, con el vehículo) y pasa
 a ser un flujo independiente que llena la cajera (adentro, en caja), sobre
 cualquier chequeo reciente que todavía no tenga productos registrados. El
-catálogo de productos se siembra con los 9 productos reales que usa el negocio
+catálogo de productos se siembra con los 10 productos reales que usa el negocio
 en vez de arrancar vacío.
 
 ## 2. Alcance
@@ -32,7 +32,7 @@ en vez de arrancar vacío.
 ## 3. Modelo de datos
 
 Sin cambios en `productos` ni `uso_productos` (ver spec base §4). Se agrega
-una migración de seed con los 9 productos iniciales:
+una migración de seed con los 10 productos iniciales:
 
 | nombre | unidad_medida |
 |---|---|
@@ -80,7 +80,7 @@ Nuevo ítem en el menú principal (`/`), junto a los demás accesos operativos:
   envío es una fila nueva en `uso_productos`, no un reemplazo).
 
 **Paso 2 — Formulario de productos** (`/productos/registrar/[chequeoId]`)
-- Lista fija de los productos activos (los 9 del seed, o los que el usuario
+- Lista fija de los productos activos (los 10 del seed, o los que el usuario
   haya editado/agregado desde el catálogo), cada uno con un campo de
   cantidad en su unidad de medida.
 - Todos los campos empiezan vacíos/en 0 — la cajera solo llena los que
