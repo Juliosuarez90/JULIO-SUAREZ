@@ -10,6 +10,8 @@ const supabase = createClient(
 
 let lavadorA: string;
 let lavadorB: string;
+let lavadorC: string;
+let lavadorD: string;
 let vehiculoId: string;
 let puntoIds: string[];
 const createdChequeoIds: string[] = [];
@@ -64,6 +66,15 @@ afterAll(async () => {
   if (lavadorB) {
     await supabase.auth.admin.deleteUser(lavadorB);
   }
+  // Deleted here, not in the nested describe's afterAll: a nested afterAll
+  // runs before this one, i.e. while the chequeos that reference these users
+  // via registrado_por still exist, so the delete fails and leaks the user.
+  if (lavadorC) {
+    await supabase.auth.admin.deleteUser(lavadorC);
+  }
+  if (lavadorD) {
+    await supabase.auth.admin.deleteUser(lavadorD);
+  }
 });
 
 describe("rankingFallasPorLavador", () => {
@@ -91,12 +102,10 @@ describe("rankingFallasPorLavador", () => {
 });
 
 describe("rankingFallasPorLavador with several corregir items on one chequeo", () => {
-  // Deliberately uses its own pair of lavadores: the ranking is computed over
-  // every falla in the window, so reusing lavadorA/lavadorB would change the
-  // totals asserted by the test above depending on execution order.
-  let lavadorC: string;
-  let lavadorD: string;
-
+  // Deliberately uses its own pair of lavadores (declared at module scope and
+  // torn down in the outer afterAll): the ranking is computed over every falla
+  // in the window, so reusing lavadorA/lavadorB would change the totals
+  // asserted by the test above depending on execution order.
   beforeAll(async () => {
     const { data: userC } = await supabase.auth.admin.createUser({
       email: `lavador-c-${Date.now()}@lavado.test`,
@@ -111,11 +120,6 @@ describe("rankingFallasPorLavador with several corregir items on one chequeo", (
       email_confirm: true,
     });
     lavadorD = userD!.user!.id;
-  });
-
-  afterAll(async () => {
-    if (lavadorC) await supabase.auth.admin.deleteUser(lavadorC);
-    if (lavadorD) await supabase.auth.admin.deleteUser(lavadorD);
   });
 
   it("counts one failure per corregir item for every lavador on that chequeo", async () => {
