@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { createClient } from "@supabase/supabase-js";
 import { listarChequeosRecientes } from "@/lib/domain/registroProductos";
+import { registrarUsoProducto } from "@/lib/domain/productos";
 
 const supabase = createClient(
   process.env.SUPABASE_TEST_URL!,
@@ -103,5 +104,72 @@ describe("listarChequeosRecientes", () => {
     const fechas = resultado.map((c) => new Date(c.fechaHora).getTime());
     const ordenadas = [...fechas].sort((a, b) => b - a);
     expect(fechas).toEqual(ordenadas);
+  });
+});
+
+describe("registrarUsoProducto refleja en listarChequeosRecientes", () => {
+  let usuarioId: string;
+  let vehiculoId: string;
+  let productoId: string;
+  let chequeoId: string;
+
+  beforeAll(async () => {
+    const { data: usuario } = await supabase.auth.admin.createUser({
+      email: `registro-productos-write-read-${Date.now()}@lavado.test`,
+      password: "clave-segura-123",
+      email_confirm: true,
+    });
+    usuarioId = usuario!.user!.id;
+
+    const { data: vehiculo } = await supabase
+      .from("vehiculos")
+      .insert({ placa: `WR${Date.now()}`, marca_modelo: "Test Motors", tipo: "sedan" })
+      .select()
+      .single();
+    vehiculoId = vehiculo!.id;
+
+    const { data: producto } = await supabase
+      .from("productos")
+      .insert({ nombre: `Producto WR ${Date.now()}`, unidad_medida: "ml", stock_actual: 100, stock_minimo: 0 })
+      .select()
+      .single();
+    productoId = producto!.id;
+
+    const { data: chequeo } = await supabase
+      .from("chequeos")
+      .insert({ vehiculo_id: vehiculoId, tipo_servicio: "Lavado completo", registrado_por: usuarioId })
+      .select()
+      .single();
+    chequeoId = chequeo!.id;
+  });
+
+  afterAll(async () => {
+    // Deleting the chequeo cascades to uso_productos (on delete cascade on
+    // chequeo_id), so it must run before the producto delete below —
+    // uso_productos.producto_id has no cascade and would otherwise block it.
+    if (chequeoId) {
+      await supabase.from("chequeos").delete().eq("id", chequeoId);
+    }
+    if (vehiculoId) {
+      await supabase.from("vehiculos").delete().eq("id", vehiculoId);
+    }
+    if (productoId) {
+      await supabase.from("productos").delete().eq("id", productoId);
+    }
+    if (usuarioId) {
+      await supabase.auth.admin.deleteUser(usuarioId);
+    }
+  });
+
+  it("marca tieneProductos=true tras registrar un uso real con registrarUsoProducto", async () => {
+    const antes = await listarChequeosRecientes(supabase, 12);
+    const filaAntes = antes.find((c) => c.id === chequeoId);
+    expect(filaAntes?.tieneProductos).toBe(false);
+
+    await registrarUsoProducto(supabase, chequeoId, productoId, 3);
+
+    const despues = await listarChequeosRecientes(supabase, 12);
+    const filaDespues = despues.find((c) => c.id === chequeoId);
+    expect(filaDespues?.tieneProductos).toBe(true);
   });
 });
