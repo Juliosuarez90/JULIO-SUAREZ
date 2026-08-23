@@ -172,4 +172,21 @@ describe("crear_chequeo RPC via the authenticated Data API path", () => {
       "Debe indicar una descripción de falla para cada punto marcado como Corregir"
     );
   });
+
+  it("rejects a chequeo with an empty p_items array", async () => {
+    // Without this guard the RPC happily creates a chequeo row with zero
+    // checklist items: a wash recorded as inspected that was never actually
+    // inspected, and to which no falla could ever be attached.
+    const { data, error } = await authClient.rpc("crear_chequeo", {
+      p_vehiculo_id: testVehiculoId,
+      p_tipo_servicio: "completo",
+      p_registrado_por: testUserId,
+      p_lavadores: [testUserId],
+      p_items: [],
+    });
+
+    expect(data).toBeNull();
+    expect(error).not.toBeNull();
+    expect(error!.message).toContain("Debe evaluar al menos un punto del checklist");
+  });
 });
