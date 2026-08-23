@@ -80,6 +80,7 @@ export function TipoServicioPicker({ value, onChange }: TipoServicioPickerProps)
           type="button"
           onClick={() => setAgregando(!agregando)}
           className="rounded border px-3 py-2"
+          title="Agregar tipo de servicio"
         >
           +
         </button>
