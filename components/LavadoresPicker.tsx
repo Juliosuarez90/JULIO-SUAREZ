@@ -27,6 +27,10 @@ export function LavadoresPicker({ value, onChange }: LavadoresPickerProps) {
   }
 
   useEffect(() => {
+    // Fetch-on-mount from Supabase (an external system), the case the React
+    // docs call out as a legitimate use of setState inside an effect:
+    // https://react.dev/learn/you-might-not-need-an-effect
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     cargar();
   }, []);
 
@@ -40,11 +44,14 @@ export function LavadoresPicker({ value, onChange }: LavadoresPickerProps) {
     setError(null);
     try {
       const supabase = createBrowserSupabaseClient();
-      await crearItem(supabase.from.bind(supabase), "lavadores", {
+      const creado = await crearItem(supabase.from.bind(supabase), "lavadores", {
         nombre: nuevoNombre.trim(),
         activo: true,
       });
       await cargar();
+      // crearItem's return type mirrors the inserted `valores`, but Supabase's
+      // .select().single() response actually includes the DB-generated `id`.
+      onChange([...value, (creado as unknown as Lavador).id]);
       setNuevoNombre("");
       setAgregando(false);
     } catch (err) {

@@ -45,5 +45,6 @@ describe("LavadoresPicker", () => {
         activo: true,
       })
     );
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith(["lav-3"]));
   });
 });
