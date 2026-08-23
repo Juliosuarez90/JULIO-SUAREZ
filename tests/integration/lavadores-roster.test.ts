@@ -44,6 +44,14 @@ beforeAll(async () => {
 
 afterAll(async () => {
   for (const chequeoId of createdChequeoIds) {
+    const { data: items } = await supabase
+      .from("chequeo_items")
+      .select("id")
+      .eq("chequeo_id", chequeoId);
+    const itemIds = (items ?? []).map((i) => i.id);
+    if (itemIds.length > 0) {
+      await supabase.from("fallas").delete().in("chequeo_item_id", itemIds);
+    }
     await supabase.from("chequeos").delete().eq("id", chequeoId);
   }
   if (vehiculoId) await supabase.from("vehiculos").delete().eq("id", vehiculoId);
