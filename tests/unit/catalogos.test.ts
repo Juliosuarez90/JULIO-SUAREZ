@@ -26,6 +26,49 @@ describe("catalogos domain functions", () => {
     expect(result).toEqual([{ id: "1", nombre: "Hidrolavadora" }]);
   });
 
+  it("listarActivos maps snake_case columns to the camelCase domain shape", async () => {
+    // The mapping lives inside listarActivos itself so callers never receive
+    // raw Postgres rows mislabelled as domain types.
+    const { from } = buildSupabaseMock({
+      data: [
+        {
+          id: "1",
+          placa: "AB123CD",
+          marca_modelo: "Toyota Corolla",
+          tipo: "carro",
+          activo: true,
+          created_at: "2026-01-01T00:00:00Z",
+        },
+      ],
+      error: null,
+    });
+
+    const result = await listarActivos(from as any, "vehiculos", "placa");
+
+    expect(result).toEqual([
+      {
+        id: "1",
+        placa: "AB123CD",
+        marcaModelo: "Toyota Corolla",
+        tipo: "carro",
+        activo: true,
+        createdAt: "2026-01-01T00:00:00Z",
+      },
+    ]);
+  });
+
+  it("listarActivos returns an empty array when Supabase returns no data", async () => {
+    const { from } = buildSupabaseMock({ data: null, error: null });
+
+    await expect(listarActivos(from as any, "equipos")).resolves.toEqual([]);
+  });
+
+  it("listarActivos throws on a query error", async () => {
+    const { from } = buildSupabaseMock({ data: null, error: { message: "boom" } });
+
+    await expect(listarActivos(from as any, "equipos")).rejects.toThrow("boom");
+  });
+
   it("crearItem inserts and returns the created row", async () => {
     const { from } = buildSupabaseMock({
       data: { id: "2", nombre: "Cera" },

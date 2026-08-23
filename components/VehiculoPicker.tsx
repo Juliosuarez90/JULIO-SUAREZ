@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { listarActivos } from "@/lib/domain/catalogos";
-import { mapRowToCamelCase } from "@/lib/domain/casing";
 import type { Vehiculo } from "@/lib/domain/types";
 
 interface VehiculoPickerProps {
@@ -16,9 +15,7 @@ export function VehiculoPicker({ value, onChange }: VehiculoPickerProps) {
 
   useEffect(() => {
     const supabase = createBrowserSupabaseClient();
-    listarActivos<Record<string, unknown>>(supabase.from.bind(supabase), "vehiculos", "placa").then(
-      (rows) => setVehiculos(rows.map((row) => mapRowToCamelCase<Vehiculo>(row)))
-    );
+    listarActivos<Vehiculo>(supabase.from.bind(supabase), "vehiculos", "placa").then(setVehiculos);
   }, []);
 
   return (

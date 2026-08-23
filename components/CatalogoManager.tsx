@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { listarActivos, crearItem, desactivarItem } from "@/lib/domain/catalogos";
-import { mapRowToCamelCase } from "@/lib/domain/casing";
 
 interface CampoTexto {
   nombre: string;
@@ -32,12 +31,12 @@ export function CatalogoManager<T extends { id: string }>({
   const supabase = createBrowserSupabaseClient();
 
   async function cargar() {
-    const data = await listarActivos<Record<string, unknown>>(
-      supabase.from.bind(supabase),
-      tabla,
-      ordenarPor
-    );
-    setItems(data.map((row) => mapRowToCamelCase<T>(row)));
+    try {
+      const data = await listarActivos<T>(supabase.from.bind(supabase), tabla, ordenarPor);
+      setItems(data);
+    } catch (err) {
+      setError((err as Error).message);
+    }
   }
 
   useEffect(() => {
@@ -67,13 +66,21 @@ export function CatalogoManager<T extends { id: string }>({
   }
 
   async function handleDesactivar(id: string) {
-    await desactivarItem(supabase.from.bind(supabase), tabla, id);
-    await cargar();
+    setError(null);
+    try {
+      await desactivarItem(supabase.from.bind(supabase), tabla, id);
+      await cargar();
+    } catch (err) {
+      setError((err as Error).message);
+    }
   }
 
   return (
     <section className="mx-auto max-w-2xl p-4">
       <h1 className="mb-4 text-lg font-semibold">{titulo}</h1>
+      {/* Shared by the three operations (cargar / agregar / desactivar), so it
+          lives outside the form rather than inside it. */}
+      {error && <p className="mb-2 text-red-600">{error}</p>}
       <form onSubmit={handleSubmit} className="mb-6 space-y-2">
         {campos.map((campo) => (
           <div key={campo.nombre}>
@@ -87,7 +94,6 @@ export function CatalogoManager<T extends { id: string }>({
             />
           </div>
         ))}
-        {error && <p className="text-red-600">{error}</p>}
         <button type="submit" className="rounded bg-blue-600 px-4 py-2 text-white">
           Agregar
         </button>
