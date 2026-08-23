@@ -6,6 +6,7 @@ import {
   productosBajoStockMinimo,
   totalesProductosUsados,
   rankingExcelenciaPorLavador,
+  historialChequeos,
 } from "@/lib/domain/reportes";
 import { registrarUsoProducto } from "@/lib/domain/productos";
 
@@ -377,5 +378,111 @@ describe("rankingExcelenciaPorLavador", () => {
 
     expect(ranking.find((r) => r.lavadorId === lavadorE)?.total).toBe(3);
     expect(ranking.find((r) => r.lavadorId === lavadorF)?.total).toBe(3);
+  });
+});
+
+describe("historialChequeos", () => {
+  let vehiculoHist: string;
+  let registradorHist: string;
+  let lavadorHist1: string;
+  let lavadorHist2: string;
+  let encargadoHist: string;
+  let productoHist: string;
+  let chequeoHistId: string;
+
+  beforeAll(async () => {
+    const { data: vehiculo } = await supabase
+      .from("vehiculos")
+      .insert({ placa: `HIST${Date.now()}`, marca_modelo: "Test Motors", tipo: "sedan" })
+      .select()
+      .single();
+    vehiculoHist = vehiculo!.id;
+
+    const { data: registrador } = await supabase.auth.admin.createUser({
+      email: `registrador-hist-${Date.now()}@lavado.test`,
+      password: "clave-segura-123",
+      email_confirm: true,
+    });
+    registradorHist = registrador!.user!.id;
+
+    const { data: lav1 } = await supabase
+      .from("lavadores")
+      .insert({ nombre: `Lavador Hist1 ${Date.now()}` })
+      .select()
+      .single();
+    lavadorHist1 = lav1!.id;
+
+    const { data: lav2 } = await supabase
+      .from("lavadores")
+      .insert({ nombre: `Lavador Hist2 ${Date.now()}` })
+      .select()
+      .single();
+    lavadorHist2 = lav2!.id;
+
+    const { data: encargado } = await supabase
+      .from("encargados")
+      .insert({ nombre: `Encargado Hist ${Date.now()}` })
+      .select()
+      .single();
+    encargadoHist = encargado!.id;
+
+    const { data: producto } = await supabase
+      .from("productos")
+      .insert({ nombre: `Producto Hist ${Date.now()}`, unidad_medida: "ml", stock_actual: 1000, stock_minimo: 0 })
+      .select()
+      .single();
+    productoHist = producto!.id;
+
+    chequeoHistId = await crearChequeo(supabase, {
+      vehiculoId: vehiculoHist,
+      tipoServicio: "Lavado premium",
+      registradoPor: registradorHist,
+      lavadores: [lavadorHist1, lavadorHist2],
+      encargadoId: encargadoHist,
+      items: puntoIds.map((puntoChecklistId) => ({
+        puntoChecklistId,
+        resultado: "excelente" as const,
+      })),
+    });
+
+    await registrarUsoProducto(supabase, chequeoHistId, productoHist, 15);
+  });
+
+  afterAll(async () => {
+    await supabase.from("uso_productos").delete().eq("chequeo_id", chequeoHistId);
+    await supabase.from("chequeos").delete().eq("id", chequeoHistId);
+    if (vehiculoHist) await supabase.from("vehiculos").delete().eq("id", vehiculoHist);
+    if (lavadorHist1) await supabase.from("lavadores").delete().eq("id", lavadorHist1);
+    if (lavadorHist2) await supabase.from("lavadores").delete().eq("id", lavadorHist2);
+    if (encargadoHist) await supabase.from("encargados").delete().eq("id", encargadoHist);
+    if (productoHist) await supabase.from("productos").delete().eq("id", productoHist);
+    if (registradorHist) await supabase.auth.admin.deleteUser(registradorHist);
+  });
+
+  it("trae vehículo, encargado, lavadores, y productos usados de cada chequeo en el rango", async () => {
+    const desde = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    const hasta = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+
+    const historial = await historialChequeos(supabase, desde, hasta);
+    const fila = historial.find((h) => h.id === chequeoHistId);
+
+    expect(fila).toBeDefined();
+    expect(fila!.tipoServicio).toBe("Lavado premium");
+    expect(fila!.vehiculo.placa).toContain("HIST");
+    expect(fila!.encargadoNombre).toContain("Encargado Hist");
+    expect(fila!.lavadoresNombres).toHaveLength(2);
+    expect(fila!.lavadoresNombres.some((n) => n.includes("Lavador Hist1"))).toBe(true);
+    expect(fila!.lavadoresNombres.some((n) => n.includes("Lavador Hist2"))).toBe(true);
+    expect(fila!.productos).toHaveLength(1);
+    expect(fila!.productos[0].cantidad).toBe(15);
+    expect(fila!.productos[0].unidadMedida).toBe("ml");
+  });
+
+  it("excluye chequeos fuera del rango de fechas", async () => {
+    const desde = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    const hasta = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
+
+    const historial = await historialChequeos(supabase, desde, hasta);
+    expect(historial.find((h) => h.id === chequeoHistId)).toBeUndefined();
   });
 });

@@ -226,6 +226,70 @@ export async function totalesProductosUsados(
     .sort((a, b) => b.total - a.total);
 }
 
+export interface HistorialChequeo {
+  id: string;
+  fecha: string;
+  vehiculo: { placa: string; marcaModelo: string };
+  tipoServicio: string;
+  encargadoNombre: string;
+  lavadoresNombres: string[];
+  productos: { nombre: string; cantidad: number; unidadMedida: string }[];
+}
+
+interface FilaHistorialChequeo {
+  id: string;
+  fecha_hora: string;
+  tipo_servicio: string;
+  vehiculos: { placa: string; marca_modelo: string } | null;
+  encargados: { nombre: string } | null;
+  chequeo_lavadores: { lavadores: { nombre: string } | null }[];
+  uso_productos: {
+    cantidad: number;
+    productos: { nombre: string; unidad_medida: string } | null;
+  }[];
+}
+
+export async function historialChequeos(
+  supabase: SupabaseClient,
+  desde: string,
+  hasta: string
+): Promise<HistorialChequeo[]> {
+  const { data, error } = await supabase
+    .from("chequeos")
+    .select(
+      `id, fecha_hora, tipo_servicio,
+       vehiculos(placa, marca_modelo),
+       encargados(nombre),
+       chequeo_lavadores(lavadores(nombre)),
+       uso_productos(cantidad, productos(nombre, unidad_medida))`
+    )
+    .gte("fecha_hora", desde)
+    .lte("fecha_hora", hasta)
+    .order("fecha_hora", { ascending: false });
+  if (error) throw new Error(error.message);
+
+  return ((data ?? []) as unknown as FilaHistorialChequeo[]).map((fila) => ({
+    id: fila.id,
+    fecha: fila.fecha_hora,
+    vehiculo: {
+      placa: fila.vehiculos?.placa ?? "",
+      marcaModelo: fila.vehiculos?.marca_modelo ?? "",
+    },
+    tipoServicio: fila.tipo_servicio,
+    encargadoNombre: fila.encargados?.nombre ?? "",
+    lavadoresNombres: fila.chequeo_lavadores
+      .map((cl) => cl.lavadores?.nombre)
+      .filter((n): n is string => Boolean(n)),
+    productos: fila.uso_productos
+      .filter((up) => up.productos)
+      .map((up) => ({
+        nombre: up.productos!.nombre,
+        cantidad: up.cantidad,
+        unidadMedida: up.productos!.unidad_medida,
+      })),
+  }));
+}
+
 export async function productosBajoStockMinimo(supabase: SupabaseClient): Promise<Producto[]> {
   // PostgREST's .filter()/.lte() compare a column against a scalar literal,
   // not another column, so a column-vs-column comparison (stock_actual <=
