@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Supabase CLI generated artifacts. They are gitignored, but ESLint's flat
+    // config does not read .gitignore, so they must be listed explicitly.
+    "supabase/.temp/**",
   ]),
 ]);
 

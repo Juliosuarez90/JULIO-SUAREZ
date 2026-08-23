@@ -8,18 +8,54 @@ import {
 import { RankingLavadores } from "@/components/RankingLavadores";
 import { ExportButtons } from "@/components/ExportButtons";
 
+// Default reporting window. Both the historial and the ranking are otherwise
+// unbounded, and the ranking's .in() fan-out over falla ids is a hard
+// PostgREST URL-length ceiling (not merely a slow query) once the table grows
+// past a few thousand rows. A real date-filter UI is future work.
+const DIAS_VENTANA_REPORTE = 90;
+
 export default async function ReportesPage() {
   const supabase = await createServerSupabaseClient();
 
-  const [historial, ranking, porPunto, stockBajo] = await Promise.all([
-    historialFallas(supabase, {}),
-    rankingFallasPorLavador(supabase, null, null),
-    fallasPorPuntoChecklist(supabase),
-    productosBajoStockMinimo(supabase),
-  ]);
+  const hasta = new Date();
+  const desde = new Date(hasta.getTime() - DIAS_VENTANA_REPORTE * 24 * 60 * 60 * 1000);
+  const desdeISO = desde.toISOString();
+  const hastaISO = hasta.toISOString();
 
-  const { data: usuarios } = await supabase.from("usuarios_publicos").select("id, email");
-  const emailPorId = new Map((usuarios ?? []).map((u: any) => [u.id, u.email]));
+  let historial: Awaited<ReturnType<typeof historialFallas>>;
+  let ranking: Awaited<ReturnType<typeof rankingFallasPorLavador>>;
+  let porPunto: Awaited<ReturnType<typeof fallasPorPuntoChecklist>>;
+  let stockBajo: Awaited<ReturnType<typeof productosBajoStockMinimo>>;
+  let usuarios: { id: string; email: string }[];
+
+  // Server Component: an unhandled throw from any of these four queries would
+  // 500 the whole page. There is no error.tsx boundary in this app, so degrade
+  // inline instead.
+  try {
+    [historial, ranking, porPunto, stockBajo] = await Promise.all([
+      historialFallas(supabase, { desde: desdeISO, hasta: hastaISO }),
+      rankingFallasPorLavador(supabase, desdeISO, hastaISO),
+      fallasPorPuntoChecklist(supabase),
+      productosBajoStockMinimo(supabase),
+    ]);
+
+    const { data, error } = await supabase.from("usuarios_publicos").select("id, email");
+    if (error) throw new Error(error.message);
+    usuarios = (data ?? []) as { id: string; email: string }[];
+  } catch {
+    return (
+      <main className="mx-auto max-w-4xl space-y-4 p-4">
+        <h1 className="text-xl font-semibold">Reportes</h1>
+        <p className="text-red-600">
+          No se pudieron cargar los reportes. Intenta de nuevo más tarde.
+        </p>
+      </main>
+    );
+  }
+
+  const emailPorId = new Map(
+    usuarios.map((u: { id: string; email: string }) => [u.id, u.email])
+  );
   const rankingConEmail = ranking.map((r) => ({
     ...r,
     email: emailPorId.get(r.usuarioId) ?? r.usuarioId,
@@ -28,6 +64,9 @@ export default async function ReportesPage() {
   return (
     <main className="mx-auto max-w-4xl space-y-8 p-4">
       <h1 className="text-xl font-semibold">Reportes</h1>
+      <p className="text-sm text-gray-600">
+        Mostrando los últimos {DIAS_VENTANA_REPORTE} días.
+      </p>
 
       <section>
         <h2 className="mb-2 text-lg font-medium">Ranking de fallas por lavador</h2>
