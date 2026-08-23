@@ -28,6 +28,7 @@ export default async function ReportesPage() {
   let porPunto: Awaited<ReturnType<typeof fallasPorPuntoChecklist>>;
   let stockBajo: Awaited<ReturnType<typeof productosBajoStockMinimo>>;
   let totalesProductos: Awaited<ReturnType<typeof totalesProductosUsados>>;
+  let lavadoresData: { id: string; nombre: string }[];
 
   // Server Component: an unhandled throw from any of these queries would
   // 500 the whole page. There is no error.tsx boundary in this app, so degrade
@@ -40,6 +41,12 @@ export default async function ReportesPage() {
       productosBajoStockMinimo(supabase),
       totalesProductosUsados(supabase, desdeISO, hastaISO),
     ]);
+
+    const { data, error: lavadoresError } = await supabase
+      .from("lavadores")
+      .select("id, nombre");
+    if (lavadoresError) throw new Error(lavadoresError.message);
+    lavadoresData = data ?? [];
   } catch {
     return (
       <main className="mx-auto max-w-4xl space-y-4 p-4">
@@ -51,8 +58,7 @@ export default async function ReportesPage() {
     );
   }
 
-  const { data: lavadoresData } = await supabase.from("lavadores").select("id, nombre");
-  const nombrePorLavadorId = new Map((lavadoresData ?? []).map((l) => [l.id, l.nombre as string]));
+  const nombrePorLavadorId = new Map(lavadoresData.map((l) => [l.id, l.nombre as string]));
   const rankingConNombre = ranking.map((r) => ({
     id: r.lavadorId,
     nombre: nombrePorLavadorId.get(r.lavadorId) ?? r.lavadorId,
