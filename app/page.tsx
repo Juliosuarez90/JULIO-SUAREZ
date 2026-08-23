@@ -4,6 +4,7 @@ import { LogoutButton } from "@/components/LogoutButton";
 const OPERACION = [
   { href: "/chequeos/new", titulo: "Nuevo chequeo de lavado" },
   { href: "/fallas/new", titulo: "Reportar falla" },
+  { href: "/productos/registrar", titulo: "Registrar productos" },
   { href: "/reportes", titulo: "Reportes" },
   { href: "/mantenimientos", titulo: "Historial de mantenimientos" },
   { href: "/mantenimientos/new", titulo: "Registrar mantenimiento" },
