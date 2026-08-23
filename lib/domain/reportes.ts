@@ -128,6 +128,57 @@ export async function fallasPorPuntoChecklist(
     .sort((a, b) => b.total - a.total);
 }
 
+export interface TotalProducto {
+  productoId: string;
+  nombre: string;
+  unidadMedida: string;
+  total: number;
+}
+
+export async function totalesProductosUsados(
+  supabase: SupabaseClient,
+  desde: string,
+  hasta: string
+): Promise<TotalProducto[]> {
+  const { data: chequeosEnVentana, error: chequeosError } = await supabase
+    .from("chequeos")
+    .select("id")
+    .gte("fecha_hora", desde)
+    .lte("fecha_hora", hasta);
+  if (chequeosError) throw new Error(chequeosError.message);
+  if (!chequeosEnVentana || chequeosEnVentana.length === 0) return [];
+
+  const chequeoIds = chequeosEnVentana.map((c) => c.id as string);
+  const { data: usos, error: usosError } = await supabase
+    .from("uso_productos")
+    .select("producto_id, cantidad")
+    .in("chequeo_id", chequeoIds);
+  if (usosError) throw new Error(usosError.message);
+  if (!usos || usos.length === 0) return [];
+
+  const cantidadPorProducto = new Map<string, number>();
+  for (const uso of usos) {
+    const actual = cantidadPorProducto.get(uso.producto_id as string) ?? 0;
+    cantidadPorProducto.set(uso.producto_id as string, actual + (uso.cantidad as number));
+  }
+
+  const productoIds = [...cantidadPorProducto.keys()];
+  const { data: productos, error: productosError } = await supabase
+    .from("productos")
+    .select("id, nombre, unidad_medida")
+    .in("id", productoIds);
+  if (productosError) throw new Error(productosError.message);
+
+  return (productos ?? [])
+    .map((p) => ({
+      productoId: p.id as string,
+      nombre: p.nombre as string,
+      unidadMedida: p.unidad_medida as string,
+      total: cantidadPorProducto.get(p.id as string) ?? 0,
+    }))
+    .sort((a, b) => b.total - a.total);
+}
+
 export async function productosBajoStockMinimo(supabase: SupabaseClient): Promise<Producto[]> {
   // PostgREST's .filter()/.lte() compare a column against a scalar literal,
   // not another column, so a column-vs-column comparison (stock_actual <=

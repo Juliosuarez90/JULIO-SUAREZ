@@ -4,6 +4,7 @@ import {
   rankingFallasPorLavador,
   fallasPorPuntoChecklist,
   productosBajoStockMinimo,
+  totalesProductosUsados,
 } from "@/lib/domain/reportes";
 import { RankingLavadores } from "@/components/RankingLavadores";
 import { ExportButtons } from "@/components/ExportButtons";
@@ -26,17 +27,19 @@ export default async function ReportesPage() {
   let ranking: Awaited<ReturnType<typeof rankingFallasPorLavador>>;
   let porPunto: Awaited<ReturnType<typeof fallasPorPuntoChecklist>>;
   let stockBajo: Awaited<ReturnType<typeof productosBajoStockMinimo>>;
+  let totalesProductos: Awaited<ReturnType<typeof totalesProductosUsados>>;
   let usuarios: { id: string; email: string }[];
 
   // Server Component: an unhandled throw from any of these four queries would
   // 500 the whole page. There is no error.tsx boundary in this app, so degrade
   // inline instead.
   try {
-    [historial, ranking, porPunto, stockBajo] = await Promise.all([
+    [historial, ranking, porPunto, stockBajo, totalesProductos] = await Promise.all([
       historialFallas(supabase, { desde: desdeISO, hasta: hastaISO }),
       rankingFallasPorLavador(supabase, desdeISO, hastaISO),
       fallasPorPuntoChecklist(supabase),
       productosBajoStockMinimo(supabase),
+      totalesProductosUsados(supabase, desdeISO, hastaISO),
     ]);
 
     const { data, error } = await supabase.from("usuarios_publicos").select("id, email");
@@ -94,6 +97,21 @@ export default async function ReportesPage() {
             </li>
           ))}
         </ul>
+      </section>
+
+      <section>
+        <h2 className="mb-2 text-lg font-medium">Totales de productos usados</h2>
+        {totalesProductos.length === 0 ? (
+          <p className="text-sm text-gray-600">Sin uso de productos registrado en este periodo.</p>
+        ) : (
+          <ul className="divide-y">
+            {totalesProductos.map((t) => (
+              <li key={t.productoId} className="py-2">
+                {t.nombre}: {t.total} {t.unidadMedida}
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       {stockBajo.length > 0 && (

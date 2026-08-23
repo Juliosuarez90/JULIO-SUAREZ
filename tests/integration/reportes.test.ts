@@ -1,7 +1,12 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { createClient } from "@supabase/supabase-js";
 import { crearChequeo } from "@/lib/domain/chequeos";
-import { rankingFallasPorLavador, productosBajoStockMinimo } from "@/lib/domain/reportes";
+import {
+  rankingFallasPorLavador,
+  productosBajoStockMinimo,
+  totalesProductosUsados,
+} from "@/lib/domain/reportes";
+import { registrarUsoProducto } from "@/lib/domain/productos";
 
 const supabase = createClient(
   process.env.SUPABASE_TEST_URL!,
@@ -199,5 +204,73 @@ describe("productosBajoStockMinimo", () => {
     expect(bajo?.stockActual).toBe(2);
     expect(bajo?.stockMinimo).toBe(5);
     expect(ok).toBeUndefined();
+  });
+});
+
+describe("totalesProductosUsados", () => {
+  let productoId: string;
+  let vehiculoId: string;
+  let usuarioId: string;
+  let chequeoId: string;
+
+  beforeAll(async () => {
+    const { data: producto } = await supabase
+      .from("productos")
+      .insert({ nombre: `Totales RP ${Date.now()}`, unidad_medida: "ml", stock_actual: 1000, stock_minimo: 0 })
+      .select()
+      .single();
+    productoId = producto!.id;
+
+    const { data: vehiculo } = await supabase
+      .from("vehiculos")
+      .insert({ placa: `TP${Date.now()}`, marca_modelo: "Test Motors", tipo: "sedan" })
+      .select()
+      .single();
+    vehiculoId = vehiculo!.id;
+
+    const { data: usuario } = await supabase.auth.admin.createUser({
+      email: `totales-productos-${Date.now()}@lavado.test`,
+      password: "clave-segura-123",
+      email_confirm: true,
+    });
+    usuarioId = usuario!.user!.id;
+
+    const { data: chequeo } = await supabase
+      .from("chequeos")
+      .insert({ vehiculo_id: vehiculoId, tipo_servicio: "Lavado completo", registrado_por: usuarioId })
+      .select()
+      .single();
+    chequeoId = chequeo!.id;
+
+    await registrarUsoProducto(supabase, chequeoId, productoId, 30);
+    await registrarUsoProducto(supabase, chequeoId, productoId, 20);
+  });
+
+  afterAll(async () => {
+    await supabase.from("uso_productos").delete().eq("chequeo_id", chequeoId);
+    await supabase.from("chequeos").delete().eq("id", chequeoId);
+    await supabase.from("vehiculos").delete().eq("id", vehiculoId);
+    await supabase.from("productos").delete().eq("id", productoId);
+    await supabase.auth.admin.deleteUser(usuarioId);
+  });
+
+  it("suma la cantidad usada por producto dentro de la ventana de fechas", async () => {
+    const desde = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    const hasta = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+
+    const totales = await totalesProductosUsados(supabase, desde, hasta);
+    const entrada = totales.find((t) => t.productoId === productoId);
+
+    expect(entrada).toBeDefined();
+    expect(entrada!.total).toBe(50);
+    expect(entrada!.unidadMedida).toBe("ml");
+  });
+
+  it("excluye usos fuera de la ventana de fechas", async () => {
+    const desde = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    const hasta = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
+
+    const totales = await totalesProductosUsados(supabase, desde, hasta);
+    expect(totales.find((t) => t.productoId === productoId)).toBeUndefined();
   });
 });
