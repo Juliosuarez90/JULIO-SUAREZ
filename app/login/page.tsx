@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
+import { useSubmitOnce } from "@/lib/forms/useSubmitOnce";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -10,8 +11,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  async function iniciarSesion() {
     setError(null);
     const supabase = createBrowserSupabaseClient();
     try {
@@ -24,6 +24,16 @@ export default function LoginPage() {
     } catch {
       setError("No se pudo iniciar sesión, intenta de nuevo");
     }
+  }
+
+  // Same guard-against-double-submit pattern as ChecklistForm/ProductoUsoForm:
+  // preventDefault stays in the synchronous form handler, the async work runs
+  // through useSubmitOnce so the button can be disabled while it is in flight.
+  const { submitting, run: iniciarSesionOnce } = useSubmitOnce(iniciarSesion);
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    iniciarSesionOnce();
   }
 
   return (
@@ -53,7 +63,11 @@ export default function LoginPage() {
           />
         </div>
         {error && <p className="text-red-600">{error}</p>}
-        <button type="submit" className="w-full rounded bg-blue-600 p-2 text-white">
+        <button
+          type="submit"
+          disabled={submitting}
+          className="w-full rounded bg-blue-600 p-2 text-white disabled:opacity-50"
+        >
           Ingresar
         </button>
       </form>
