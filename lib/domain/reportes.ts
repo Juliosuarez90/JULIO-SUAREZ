@@ -45,7 +45,7 @@ export async function historialFallas(
 }
 
 export interface RankingLavador {
-  usuarioId: string;
+  lavadorId: string;
   totalFallas: number;
 }
 
@@ -97,7 +97,7 @@ export async function rankingFallasPorLavador(
   }
 
   return Array.from(conteo.entries())
-    .map(([usuarioId, totalFallas]) => ({ usuarioId, totalFallas }))
+    .map(([lavadorId, totalFallas]) => ({ lavadorId, totalFallas }))
     .sort((a, b) => b.totalFallas - a.totalFallas);
 }
 

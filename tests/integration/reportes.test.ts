@@ -113,8 +113,8 @@ describe("rankingFallasPorLavador", () => {
 
     const ranking = await rankingFallasPorLavador(supabase, null, null);
 
-    const entradaA = ranking.find((r) => r.usuarioId === lavadorA);
-    const entradaB = ranking.find((r) => r.usuarioId === lavadorB);
+    const entradaA = ranking.find((r) => r.lavadorId === lavadorA);
+    const entradaB = ranking.find((r) => r.lavadorId === lavadorB);
     expect(entradaA?.totalFallas).toBe(1);
     expect(entradaB?.totalFallas).toBe(1);
   });
@@ -163,8 +163,8 @@ describe("rankingFallasPorLavador with several corregir items on one chequeo", (
 
     const ranking = await rankingFallasPorLavador(supabase, null, null);
 
-    expect(ranking.find((r) => r.usuarioId === lavadorC)?.totalFallas).toBe(2);
-    expect(ranking.find((r) => r.usuarioId === lavadorD)?.totalFallas).toBe(2);
+    expect(ranking.find((r) => r.lavadorId === lavadorC)?.totalFallas).toBe(2);
+    expect(ranking.find((r) => r.lavadorId === lavadorD)?.totalFallas).toBe(2);
   });
 });
 
