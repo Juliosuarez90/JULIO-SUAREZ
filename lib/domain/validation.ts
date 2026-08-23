@@ -19,7 +19,9 @@ export const equipoSchema = z.object({
 });
 
 export const fallaSchema = z.object({
-  descripcion: z.string().min(1, "La descripción de la falla es obligatoria"),
+  // .trim() transforms the value, so crearFalla must insert parsed.data.*
+  // (not the raw input) for the trim to actually reach the database.
+  descripcion: z.string().trim().min(1, "La descripción de la falla es obligatoria"),
   chequeoItemId: z.string().nullable(),
   vehiculoId: z.string().nullable(),
   equipoId: z.string().nullable(),

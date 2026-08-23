@@ -12,14 +12,16 @@ export async function crearFalla(
     throw new Error(parsed.error.issues[0]?.message ?? "Datos de falla inválidos");
   }
 
+  // Insert the *parsed* values, not the raw input: fallaSchema trims
+  // `descripcion`, and any future schema transform must reach the database too.
   const { data, error } = await supabase
     .from("fallas")
     .insert({
-      chequeo_item_id: input.chequeoItemId,
-      vehiculo_id: input.vehiculoId,
-      equipo_id: input.equipoId,
-      producto_id: input.productoId,
-      descripcion: input.descripcion,
+      chequeo_item_id: parsed.data.chequeoItemId,
+      vehiculo_id: parsed.data.vehiculoId,
+      equipo_id: parsed.data.equipoId,
+      producto_id: parsed.data.productoId,
+      descripcion: parsed.data.descripcion,
       reportado_por: reportadoPor,
       estado: "abierta",
     })
