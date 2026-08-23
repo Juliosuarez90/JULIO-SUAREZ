@@ -30,7 +30,7 @@ export default async function ReportesPage() {
   let totalesProductos: Awaited<ReturnType<typeof totalesProductosUsados>>;
   let usuarios: { id: string; email: string }[];
 
-  // Server Component: an unhandled throw from any of these four queries would
+  // Server Component: an unhandled throw from any of these queries would
   // 500 the whole page. There is no error.tsx boundary in this app, so degrade
   // inline instead.
   try {
