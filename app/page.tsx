@@ -18,6 +18,7 @@ const CATALOGOS = [
   { href: "/catalogos/checklist", titulo: "Puntos del checklist" },
   { href: "/catalogos/tipos-servicio", titulo: "Tipos de servicio" },
   { href: "/catalogos/lavadores", titulo: "Lavadores" },
+  { href: "/catalogos/encargados", titulo: "Encargados" },
 ];
 
 export default async function Home() {

@@ -35,6 +35,12 @@ export interface Lavador {
   activo: boolean;
 }
 
+export interface Encargado {
+  id: string;
+  nombre: string;
+  activo: boolean;
+}
+
 export interface Equipo {
   id: string;
   nombre: string;
