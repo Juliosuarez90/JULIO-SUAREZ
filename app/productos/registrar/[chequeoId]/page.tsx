@@ -28,12 +28,13 @@ export default function RegistrarProductosFormPage() {
       .then(setProductos)
       .catch(() => setError("No se pudieron cargar los productos"));
 
-    supabase
-      .from("chequeos")
-      .select("tipo_servicio, vehiculos(placa)")
-      .eq("id", chequeoId)
-      .single()
-      .then(({ data, error: chequeoError }) => {
+    async function cargarChequeo() {
+      try {
+        const { data, error: chequeoError } = await supabase
+          .from("chequeos")
+          .select("tipo_servicio, vehiculos(placa)")
+          .eq("id", chequeoId)
+          .single();
         if (chequeoError || !data) {
           setError("No se pudo cargar el chequeo");
           return;
@@ -46,8 +47,11 @@ export default function RegistrarProductosFormPage() {
           placa: fila.vehiculos?.placa ?? "—",
           tipoServicio: fila.tipo_servicio,
         });
-      })
-      .catch(() => setError("No se pudo cargar el chequeo"));
+      } catch {
+        setError("No se pudo cargar el chequeo");
+      }
+    }
+    cargarChequeo();
   }, [chequeoId]);
 
   async function handleSubmit(usos: { productoId: string; cantidad: number }[]) {
