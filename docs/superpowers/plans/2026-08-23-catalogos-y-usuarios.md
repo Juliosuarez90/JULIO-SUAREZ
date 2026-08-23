@@ -1897,7 +1897,6 @@ describe("POST /api/usuarios", () => {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Cookie: `sb-access-token=${noMasterAccessToken}`,
         Authorization: `Bearer ${noMasterAccessToken}`,
       },
       body: JSON.stringify({ email, password: "clave-segura-123" }),
@@ -1941,6 +1940,21 @@ provides), wait for `✓ Ready`, run the test, then stop the server.
 Document this in your report — do not assume it silently in a CI-like
 context.
 
+Note on auth strategy: the Route Handler in Step 4 below authenticates
+via the `Authorization: Bearer <access_token>` header, NOT via
+`@supabase/ssr` cookie-based session reading. This is deliberate, not an
+oversight: `createBrowserSupabaseClient()` (`lib/supabase/client.ts`,
+used by the whole app already) writes the session into
+`@supabase/ssr`-managed cookies with a versioned, chunked, base64-encoded
+format — real in a browser, but there is no browser here, and fabricating
+that exact cookie format in a Node test would be fragile and tied to the
+SDK's internal serialization. A bearer token sent explicitly in the
+`Authorization` header needs no cookie-format knowledge at all and is
+just as secure (still a real, server-side-verified JWT) — the tradeoff is
+that Task 11's client-side fetch call must explicitly attach this header
+(see Task 11 Step 3's note), rather than relying on the browser's
+automatic same-origin cookie behavior.
+
 - [ ] **Step 3: Run test to verify it fails**
 
 With the dev server running, run:
@@ -1955,7 +1969,6 @@ Create `app/api/usuarios/route.ts`:
 ```ts
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export async function POST(request: Request) {
   const { email, password } = await request.json();
@@ -1964,16 +1977,37 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Correo y contraseña son obligatorios" }, { status: 400 });
   }
 
-  const supabase = await createServerSupabaseClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const authHeader = request.headers.get("authorization") ?? "";
+  const token = authHeader.startsWith("Bearer ") ? authHeader.slice("Bearer ".length) : null;
 
-  if (!user) {
+  if (!token) {
     return NextResponse.json({ error: "No autenticado" }, { status: 401 });
   }
 
-  const { data: perfil, error: perfilError } = await supabase
+  const userClient = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      auth: { autoRefreshToken: false, persistSession: false },
+      global: { headers: { Authorization: `Bearer ${token}` } },
+    }
+  );
+
+  const {
+    data: { user },
+    error: userError,
+  } = await userClient.auth.getUser(token);
+
+  if (userError || !user) {
+    return NextResponse.json({ error: "No autenticado" }, { status: 401 });
+  }
+
+  // Read as the caller (RLS-scoped via their own token), not as the
+  // service role: perfiles has no write policy for authenticated, so
+  // this read carries no elevated privilege — least-privilege access,
+  // the service-role key stays reserved for the account-creation call
+  // below, which is the one operation that genuinely needs it.
+  const { data: perfil, error: perfilError } = await userClient
     .from("perfiles")
     .select("es_master")
     .eq("id", user.id)
@@ -2056,14 +2090,23 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 const fetchMock = vi.fn();
 global.fetch = fetchMock as unknown as typeof fetch;
 
+const getSession = vi.fn();
+vi.mock("@/lib/supabase/client", () => ({
+  createBrowserSupabaseClient: () => ({
+    auth: { getSession: (...args: unknown[]) => getSession(...args) },
+  }),
+}));
+
 import CrearUsuarioPage from "@/app/usuarios/nuevo/page";
 
 describe("CrearUsuarioPage", () => {
   beforeEach(() => {
     fetchMock.mockReset();
+    getSession.mockReset();
+    getSession.mockResolvedValue({ data: { session: { access_token: "test-token" } } });
   });
 
-  it("envía correo y contraseña a /api/usuarios y muestra éxito", async () => {
+  it("envía correo, contraseña y el token de la sesión actual a /api/usuarios, y muestra éxito", async () => {
     fetchMock.mockResolvedValue({
       ok: true,
       json: async () => ({ id: "u-1", email: "nueva@lavado.local" }),
@@ -2084,6 +2127,7 @@ describe("CrearUsuarioPage", () => {
         "/api/usuarios",
         expect.objectContaining({
           method: "POST",
+          headers: expect.objectContaining({ Authorization: "Bearer test-token" }),
           body: JSON.stringify({ email: "nueva@lavado.local", password: "clave-segura-123" }),
         })
       )
@@ -2109,6 +2153,21 @@ describe("CrearUsuarioPage", () => {
       expect(screen.getByText(/solo el usuario master puede crear cuentas nuevas/i)).toBeInTheDocument()
     );
   });
+
+  it("muestra un error y no llama a fetch si no hay sesión activa", async () => {
+    getSession.mockResolvedValue({ data: { session: null } });
+
+    render(<CrearUsuarioPage />);
+
+    fireEvent.change(screen.getByLabelText(/correo/i), { target: { value: "x@lavado.local" } });
+    fireEvent.change(screen.getByLabelText(/contraseña/i), { target: { value: "clave-segura-123" } });
+    fireEvent.click(screen.getByRole("button", { name: /crear cuenta/i }));
+
+    await waitFor(() =>
+      expect(screen.getByText(/tu sesión expiró/i)).toBeInTheDocument()
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });
 ```
 
@@ -2126,6 +2185,7 @@ Create `app/usuarios/nuevo/page.tsx`:
 
 import { useState } from "react";
 import { useSubmitOnce } from "@/lib/forms/useSubmitOnce";
+import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 
 export default function CrearUsuarioPage() {
   const [email, setEmail] = useState("");
@@ -2138,9 +2198,20 @@ export default function CrearUsuarioPage() {
     setError(null);
     setExito(null);
     try {
+      const supabase = createBrowserSupabaseClient();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (!session) {
+        setError("Tu sesión expiró, vuelve a iniciar sesión e intenta de nuevo");
+        return;
+      }
       const res = await fetch("/api/usuarios", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.access_token}`,
+        },
         body: JSON.stringify({ email, password }),
       });
       const body = await res.json();
