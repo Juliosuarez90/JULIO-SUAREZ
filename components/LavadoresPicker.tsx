@@ -2,11 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
-
-interface Lavador {
-  id: string;
-  email: string;
-}
+import { listarActivos, crearItem } from "@/lib/domain/catalogos";
+import type { Lavador } from "@/lib/domain/types";
 
 interface LavadoresPickerProps {
   value: string[];
@@ -16,28 +13,43 @@ interface LavadoresPickerProps {
 export function LavadoresPicker({ value, onChange }: LavadoresPickerProps) {
   const [lavadores, setLavadores] = useState<Lavador[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [agregando, setAgregando] = useState(false);
+  const [nuevoNombre, setNuevoNombre] = useState("");
+
+  async function cargar() {
+    const supabase = createBrowserSupabaseClient();
+    try {
+      const data = await listarActivos<Lavador>(supabase.from.bind(supabase), "lavadores", "nombre");
+      setLavadores(data);
+    } catch {
+      setError("No se pudieron cargar los lavadores, recarga la página");
+    }
+  }
 
   useEffect(() => {
-    const supabase = createBrowserSupabaseClient();
-    // The whole chequeo flow is gated on lavadores.length > 0, so a swallowed
-    // failure here locks the form shut with no on-screen explanation.
-    supabase
-      .from("usuarios_publicos")
-      .select("id, email")
-      .then(
-        ({ data, error }) => {
-          if (error) {
-            setError("No se pudieron cargar los lavadores, recarga la página");
-            return;
-          }
-          setLavadores((data as Lavador[]) ?? []);
-        },
-        () => setError("No se pudieron cargar los lavadores, recarga la página")
-      );
+    cargar();
   }, []);
 
   function toggle(id: string) {
     onChange(value.includes(id) ? value.filter((v) => v !== id) : [...value, id]);
+  }
+
+  async function handleGuardarNuevo(e: React.FormEvent) {
+    e.preventDefault();
+    if (!nuevoNombre.trim()) return;
+    setError(null);
+    try {
+      const supabase = createBrowserSupabaseClient();
+      await crearItem(supabase.from.bind(supabase), "lavadores", {
+        nombre: nuevoNombre.trim(),
+        activo: true,
+      });
+      await cargar();
+      setNuevoNombre("");
+      setAgregando(false);
+    } catch (err) {
+      setError((err as Error).message);
+    }
   }
 
   return (
@@ -50,9 +62,33 @@ export function LavadoresPicker({ value, onChange }: LavadoresPickerProps) {
       {lavadores.map((l) => (
         <label key={l.id} className="mr-4 block">
           <input type="checkbox" checked={value.includes(l.id)} onChange={() => toggle(l.id)} />
-          {` ${l.email}`}
+          {` ${l.nombre}`}
         </label>
       ))}
+      <button
+        type="button"
+        onClick={() => setAgregando(!agregando)}
+        className="mt-1 rounded border px-3 py-1"
+        title="Agregar lavador"
+      >
+        +
+      </button>
+      {agregando && (
+        <form onSubmit={handleGuardarNuevo} className="mt-2 flex items-end gap-2">
+          <div>
+            <label htmlFor="nuevoLavador">Nuevo lavador</label>
+            <input
+              id="nuevoLavador"
+              value={nuevoNombre}
+              onChange={(e) => setNuevoNombre(e.target.value)}
+              className="mt-1 rounded border p-2"
+            />
+          </div>
+          <button type="submit" className="rounded bg-blue-600 px-3 py-2 text-white">
+            Guardar
+          </button>
+        </form>
+      )}
     </fieldset>
   );
 }
