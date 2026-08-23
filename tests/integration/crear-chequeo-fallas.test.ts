@@ -24,6 +24,7 @@ let authClient: SupabaseClient;
 let testUserId: string;
 let testVehiculoId: string;
 let testPuntoId: string;
+let testLavadorId: string;
 const createdChequeoIds: string[] = [];
 
 const TEST_EMAIL = `test-crear-chequeo-${Date.now()}@example.com`;
@@ -46,6 +47,14 @@ beforeAll(async () => {
     .single();
   if (vehiculoError) throw vehiculoError;
   testVehiculoId = vehiculoData!.id;
+
+  const { data: lavadorData, error: lavadorError } = await adminClient
+    .from("lavadores")
+    .insert({ nombre: `Lavador CCF ${Date.now()}` })
+    .select("id")
+    .single();
+  if (lavadorError) throw lavadorError;
+  testLavadorId = lavadorData!.id;
 
   const { data: puntoData, error: puntoError } = await adminClient
     .from("puntos_checklist")
@@ -98,6 +107,9 @@ afterAll(async () => {
   if (testVehiculoId) {
     await adminClient.from("vehiculos").delete().eq("id", testVehiculoId);
   }
+  if (testLavadorId) {
+    await adminClient.from("lavadores").delete().eq("id", testLavadorId);
+  }
   if (testUserId) {
     await adminClient.auth.admin.deleteUser(testUserId);
   }
@@ -113,7 +125,7 @@ describe("crear_chequeo RPC via the authenticated Data API path", () => {
         p_vehiculo_id: testVehiculoId,
         p_tipo_servicio: "completo",
         p_registrado_por: testUserId,
-        p_lavadores: [testUserId],
+        p_lavadores: [testLavadorId],
         p_items: [
           {
             punto_checklist_id: testPuntoId,
@@ -155,7 +167,7 @@ describe("crear_chequeo RPC via the authenticated Data API path", () => {
       p_vehiculo_id: testVehiculoId,
       p_tipo_servicio: "completo",
       p_registrado_por: testUserId,
-      p_lavadores: [testUserId],
+      p_lavadores: [testLavadorId],
       p_items: [
         {
           punto_checklist_id: testPuntoId,
@@ -181,7 +193,7 @@ describe("crear_chequeo RPC via the authenticated Data API path", () => {
       p_vehiculo_id: testVehiculoId,
       p_tipo_servicio: "completo",
       p_registrado_por: testUserId,
-      p_lavadores: [testUserId],
+      p_lavadores: [testLavadorId],
       p_items: [],
     });
 

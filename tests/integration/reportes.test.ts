@@ -17,24 +17,32 @@ let lavadorA: string;
 let lavadorB: string;
 let lavadorC: string;
 let lavadorD: string;
+let registradorId: string;
 let vehiculoId: string;
 let puntoIds: string[];
 const createdChequeoIds: string[] = [];
 
 beforeAll(async () => {
-  const { data: userA } = await supabase.auth.admin.createUser({
-    email: `lavador-a-${Date.now()}@lavado.test`,
+  const { data: registrador } = await supabase.auth.admin.createUser({
+    email: `registrador-rpt-${Date.now()}@lavado.test`,
     password: "clave-segura-123",
     email_confirm: true,
   });
-  lavadorA = userA!.user!.id;
+  registradorId = registrador!.user!.id;
 
-  const { data: userB } = await supabase.auth.admin.createUser({
-    email: `lavador-b-${Date.now()}@lavado.test`,
-    password: "clave-segura-123",
-    email_confirm: true,
-  });
-  lavadorB = userB!.user!.id;
+  const { data: lavA } = await supabase
+    .from("lavadores")
+    .insert({ nombre: `Lavador A ${Date.now()}` })
+    .select()
+    .single();
+  lavadorA = lavA!.id;
+
+  const { data: lavB } = await supabase
+    .from("lavadores")
+    .insert({ nombre: `Lavador B ${Date.now()}` })
+    .select()
+    .single();
+  lavadorB = lavB!.id;
 
   const { data: vehiculo } = await supabase
     .from("vehiculos")
@@ -66,19 +74,25 @@ afterAll(async () => {
     await supabase.from("vehiculos").delete().eq("id", vehiculoId);
   }
   if (lavadorA) {
-    await supabase.auth.admin.deleteUser(lavadorA);
+    await supabase.from("lavadores").delete().eq("id", lavadorA);
   }
   if (lavadorB) {
-    await supabase.auth.admin.deleteUser(lavadorB);
+    await supabase.from("lavadores").delete().eq("id", lavadorB);
   }
   // Deleted here, not in the nested describe's afterAll: a nested afterAll
-  // runs before this one, i.e. while the chequeos that reference these users
-  // via registrado_por still exist, so the delete fails and leaks the user.
+  // runs before this one, i.e. while the chequeos (and the chequeo_lavadores
+  // rows referencing these lavadores) still exist, so the delete would fail
+  // and leak the row. By the time we get here the outer loop above has
+  // already deleted those chequeos, cascading away the chequeo_lavadores
+  // rows, so this delete succeeds.
   if (lavadorC) {
-    await supabase.auth.admin.deleteUser(lavadorC);
+    await supabase.from("lavadores").delete().eq("id", lavadorC);
   }
   if (lavadorD) {
-    await supabase.auth.admin.deleteUser(lavadorD);
+    await supabase.from("lavadores").delete().eq("id", lavadorD);
+  }
+  if (registradorId) {
+    await supabase.auth.admin.deleteUser(registradorId);
   }
 });
 
@@ -87,7 +101,7 @@ describe("rankingFallasPorLavador", () => {
     const chequeoId = await crearChequeo(supabase, {
       vehiculoId,
       tipoServicio: "Lavado completo",
-      registradoPor: lavadorA,
+      registradoPor: registradorId,
       lavadores: [lavadorA, lavadorB],
       items: puntoIds.map((puntoChecklistId, i) => ({
         puntoChecklistId,
@@ -112,19 +126,19 @@ describe("rankingFallasPorLavador with several corregir items on one chequeo", (
   // in the window, so reusing lavadorA/lavadorB would change the totals
   // asserted by the test above depending on execution order.
   beforeAll(async () => {
-    const { data: userC } = await supabase.auth.admin.createUser({
-      email: `lavador-c-${Date.now()}@lavado.test`,
-      password: "clave-segura-123",
-      email_confirm: true,
-    });
-    lavadorC = userC!.user!.id;
+    const { data: lavC } = await supabase
+      .from("lavadores")
+      .insert({ nombre: `Lavador C ${Date.now()}` })
+      .select()
+      .single();
+    lavadorC = lavC!.id;
 
-    const { data: userD } = await supabase.auth.admin.createUser({
-      email: `lavador-d-${Date.now()}@lavado.test`,
-      password: "clave-segura-123",
-      email_confirm: true,
-    });
-    lavadorD = userD!.user!.id;
+    const { data: lavD } = await supabase
+      .from("lavadores")
+      .insert({ nombre: `Lavador D ${Date.now()}` })
+      .select()
+      .single();
+    lavadorD = lavD!.id;
   });
 
   it("counts one failure per corregir item for every lavador on that chequeo", async () => {
@@ -137,7 +151,7 @@ describe("rankingFallasPorLavador with several corregir items on one chequeo", (
     const chequeoId = await crearChequeo(supabase, {
       vehiculoId,
       tipoServicio: "Lavado completo",
-      registradoPor: lavadorC,
+      registradoPor: registradorId,
       lavadores: [lavadorC, lavadorD],
       items: puntoIds.map((puntoChecklistId, i) => ({
         puntoChecklistId,

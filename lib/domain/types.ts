@@ -29,6 +29,12 @@ export interface Producto {
   activo: boolean;
 }
 
+export interface Lavador {
+  id: string;
+  nombre: string;
+  activo: boolean;
+}
+
 export interface Equipo {
   id: string;
   nombre: string;

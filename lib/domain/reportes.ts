@@ -75,7 +75,7 @@ export async function rankingFallasPorLavador(
   const chequeoIds = [...new Set((items ?? []).map((i) => i.chequeo_id))];
   const { data: lavadores, error: lavadoresError } = await supabase
     .from("chequeo_lavadores")
-    .select("chequeo_id, usuario_id")
+    .select("chequeo_id, lavador_id")
     .in("chequeo_id", chequeoIds);
   if (lavadoresError) throw new Error(lavadoresError.message);
 
@@ -83,7 +83,7 @@ export async function rankingFallasPorLavador(
   const lavadoresPorChequeo = new Map<string, string[]>();
   for (const l of lavadores ?? []) {
     const lista = lavadoresPorChequeo.get(l.chequeo_id) ?? [];
-    lista.push(l.usuario_id);
+    lista.push(l.lavador_id);
     lavadoresPorChequeo.set(l.chequeo_id, lista);
   }
 

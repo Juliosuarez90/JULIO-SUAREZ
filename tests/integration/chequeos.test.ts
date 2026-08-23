@@ -9,6 +9,7 @@ const supabase = createClient(
 
 let vehiculoId: string;
 let usuarioId: string;
+let lavadorId: string;
 let puntoIds: string[];
 const createdChequeoIds: string[] = [];
 
@@ -26,6 +27,13 @@ beforeAll(async () => {
     email_confirm: true,
   });
   usuarioId = usuario!.user!.id;
+
+  const { data: lavador } = await supabase
+    .from("lavadores")
+    .insert({ nombre: `Lavador CT ${Date.now()}` })
+    .select()
+    .single();
+  lavadorId = lavador!.id;
 
   const { data: puntos } = await supabase
     .from("puntos_checklist")
@@ -49,6 +57,9 @@ afterAll(async () => {
   if (vehiculoId) {
     await supabase.from("vehiculos").delete().eq("id", vehiculoId);
   }
+  if (lavadorId) {
+    await supabase.from("lavadores").delete().eq("id", lavadorId);
+  }
   if (usuarioId) {
     await supabase.auth.admin.deleteUser(usuarioId);
   }
@@ -60,7 +71,7 @@ describe("crearChequeo", () => {
       vehiculoId,
       tipoServicio: "Lavado completo",
       registradoPor: usuarioId,
-      lavadores: [usuarioId],
+      lavadores: [lavadorId],
       items: puntoIds.map((puntoChecklistId) => ({
         puntoChecklistId,
         resultado: "excelente" as const,
@@ -78,9 +89,9 @@ describe("crearChequeo", () => {
 
     const { data: lavadores } = await supabase
       .from("chequeo_lavadores")
-      .select("usuario_id")
+      .select("lavador_id")
       .eq("chequeo_id", chequeoId);
-    expect(lavadores).toEqual([{ usuario_id: usuarioId }]);
+    expect(lavadores).toEqual([{ lavador_id: lavadorId }]);
   });
 
   it("rejects a chequeo with zero lavadores before calling the database", async () => {
