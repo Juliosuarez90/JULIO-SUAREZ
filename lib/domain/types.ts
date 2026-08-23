@@ -7,6 +7,12 @@ export interface Vehiculo {
   activo: boolean;
 }
 
+export interface TipoServicio {
+  id: string;
+  nombre: string;
+  activo: boolean;
+}
+
 export interface PuntoChecklist {
   id: string;
   nombre: string;
