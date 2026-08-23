@@ -595,6 +595,9 @@ export default function NuevoChequeoPage() {
         items,
       });
       clearDraft();
+      // No hay página de detalle de chequeo en v1; los reportes son el lugar
+      // donde el trabajo recién registrado queda reflejado. El registro de
+      // productos lo hace la cajera por separado, desde /productos/registrar.
       router.push("/reportes");
     } catch (err) {
       setError((err as Error).message);
