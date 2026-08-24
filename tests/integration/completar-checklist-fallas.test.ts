@@ -1,16 +1,15 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-// This test exercises crear_chequeo through the real Data API path (RPC over
-// PostgREST) as an authenticated user, not via direct SQL as a superuser.
-// It exists to cover two things:
-//   1. That `authenticated` actually has EXECUTE on crear_chequeo (and the
-//      underlying tables have the right grants) — a direct SQL check as
-//      postgres would trivially pass regardless of grants and would not
-//      catch a missing GRANT.
-//   2. The spec-critical rule: a chequeo_item marked "corregir" must always
-//      produce a linked fallas row with a non-blank descripcion, and the
-//      RPC must reject a "corregir" item with a blank descripcion_falla.
+// Exercises iniciar_chequeo / completar_checklist_chequeo through the real
+// Data API path (RPC over PostgREST) as an authenticated user, not via
+// direct SQL as a superuser — this is the only way to catch a missing
+// GRANT. Covers:
+//   1. completar_checklist_chequeo creates a linked fallas row for a
+//      "corregir" item with a description.
+//   2. It rejects a "corregir" item with a blank descripcion_falla.
+//   3. It rejects an empty p_items array.
+//   4. It rejects completing the same chequeo's checklist twice.
 
 const url = process.env.SUPABASE_TEST_URL!;
 const serviceRoleKey = process.env.SUPABASE_TEST_SERVICE_ROLE_KEY!;
@@ -28,8 +27,22 @@ let testLavadorId: string;
 let testEncargadoId: string;
 const createdChequeoIds: string[] = [];
 
-const TEST_EMAIL = `test-crear-chequeo-${Date.now()}@example.com`;
+const TEST_EMAIL = `test-completar-checklist-${Date.now()}@example.com`;
 const TEST_PASSWORD = "test-password-123456";
+
+async function iniciarChequeoRpc() {
+  const { data, error } = await authClient.rpc("iniciar_chequeo", {
+    p_vehiculo_id: testVehiculoId,
+    p_tipo_servicio: "completo",
+    p_registrado_por: testUserId,
+    p_lavadores: [testLavadorId],
+    p_encargado_id: testEncargadoId,
+  });
+  if (error) throw error;
+  const chequeoId = data as unknown as string;
+  createdChequeoIds.push(chequeoId);
+  return chequeoId;
+}
 
 beforeAll(async () => {
   const { data: userData, error: userError } =
@@ -77,7 +90,7 @@ beforeAll(async () => {
     auth: {
       autoRefreshToken: false,
       persistSession: false,
-      storageKey: "test-crear-chequeo-signin",
+      storageKey: "test-completar-checklist-signin",
     },
   });
   const { data: signInData, error: signInError } =
@@ -91,7 +104,7 @@ beforeAll(async () => {
     auth: {
       autoRefreshToken: false,
       persistSession: false,
-      storageKey: "test-crear-chequeo-authed",
+      storageKey: "test-completar-checklist-authed",
     },
     global: {
       headers: {
@@ -127,23 +140,20 @@ afterAll(async () => {
   }
 });
 
-describe("crear_chequeo RPC via the authenticated Data API path", () => {
+describe("completar_checklist_chequeo RPC via the authenticated Data API path", () => {
   it("creates a linked fallas row when a checklist item is marked corregir with a description", async () => {
+    const chequeoId = await iniciarChequeoRpc();
     const descripcion = "Vidrio delantero rayado";
 
-    const { data: chequeoId, error: rpcError } = await authClient.rpc(
-      "crear_chequeo",
+    const { data, error: rpcError } = await authClient.rpc(
+      "completar_checklist_chequeo",
       {
-        p_vehiculo_id: testVehiculoId,
-        p_tipo_servicio: "completo",
+        p_chequeo_id: chequeoId,
         p_registrado_por: testUserId,
-        p_lavadores: [testLavadorId],
-        p_encargado_id: testEncargadoId,
         p_items: [
           {
             punto_checklist_id: testPuntoId,
             resultado: "corregir",
-            nota_pertenencias: null,
             descripcion_falla: descripcion,
           },
         ],
@@ -151,13 +161,12 @@ describe("crear_chequeo RPC via the authenticated Data API path", () => {
     );
 
     expect(rpcError).toBeNull();
-    expect(chequeoId).toBeTruthy();
-    createdChequeoIds.push(chequeoId as unknown as string);
+    void data;
 
     const { data: item, error: itemError } = await authClient
       .from("chequeo_items")
       .select("id, resultado")
-      .eq("chequeo_id", chequeoId as unknown as string)
+      .eq("chequeo_id", chequeoId)
       .single();
     expect(itemError).toBeNull();
     expect(item!.resultado).toBe("corregir");
@@ -176,17 +185,15 @@ describe("crear_chequeo RPC via the authenticated Data API path", () => {
   });
 
   it("rejects a corregir item with a blank descripcion_falla", async () => {
-    const { data, error } = await authClient.rpc("crear_chequeo", {
-      p_vehiculo_id: testVehiculoId,
-      p_tipo_servicio: "completo",
+    const chequeoId = await iniciarChequeoRpc();
+
+    const { data, error } = await authClient.rpc("completar_checklist_chequeo", {
+      p_chequeo_id: chequeoId,
       p_registrado_por: testUserId,
-      p_lavadores: [testLavadorId],
-      p_encargado_id: testEncargadoId,
       p_items: [
         {
           punto_checklist_id: testPuntoId,
           resultado: "corregir",
-          nota_pertenencias: null,
           descripcion_falla: "",
         },
       ],
@@ -199,21 +206,48 @@ describe("crear_chequeo RPC via the authenticated Data API path", () => {
     );
   });
 
-  it("rejects a chequeo with an empty p_items array", async () => {
-    // Without this guard the RPC happily creates a chequeo row with zero
-    // checklist items: a wash recorded as inspected that was never actually
-    // inspected, and to which no falla could ever be attached.
-    const { data, error } = await authClient.rpc("crear_chequeo", {
-      p_vehiculo_id: testVehiculoId,
-      p_tipo_servicio: "completo",
+  it("rejects an empty p_items array", async () => {
+    const chequeoId = await iniciarChequeoRpc();
+
+    const { data, error } = await authClient.rpc("completar_checklist_chequeo", {
+      p_chequeo_id: chequeoId,
       p_registrado_por: testUserId,
-      p_lavadores: [testLavadorId],
-      p_encargado_id: testEncargadoId,
       p_items: [],
     });
 
     expect(data).toBeNull();
     expect(error).not.toBeNull();
     expect(error!.message).toContain("Debe evaluar al menos un punto del checklist");
+  });
+
+  it("rejects completing the checklist twice for the same chequeo", async () => {
+    const chequeoId = await iniciarChequeoRpc();
+
+    const { error: firstError } = await authClient.rpc("completar_checklist_chequeo", {
+      p_chequeo_id: chequeoId,
+      p_registrado_por: testUserId,
+      p_items: [
+        {
+          punto_checklist_id: testPuntoId,
+          resultado: "excelente",
+        },
+      ],
+    });
+    expect(firstError).toBeNull();
+
+    const { data, error } = await authClient.rpc("completar_checklist_chequeo", {
+      p_chequeo_id: chequeoId,
+      p_registrado_por: testUserId,
+      p_items: [
+        {
+          punto_checklist_id: testPuntoId,
+          resultado: "excelente",
+        },
+      ],
+    });
+
+    expect(data).toBeNull();
+    expect(error).not.toBeNull();
+    expect(error!.message).toContain("Este chequeo ya tiene el checklist completado");
   });
 });
