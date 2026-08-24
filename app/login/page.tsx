@@ -15,10 +15,11 @@ export default function LoginPage() {
   async function iniciarSesion() {
     setError(null);
     const supabase = createBrowserSupabaseClient();
+    const correo = email.includes("@") ? email : `${email.trim().toLowerCase()}@optimo.local`;
     try {
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      const { error } = await supabase.auth.signInWithPassword({ email: correo, password });
       if (error) {
-        setError("Correo o contraseña incorrectos");
+        setError("Usuario/correo o contraseña incorrectos");
         return;
       }
       router.push("/");
@@ -45,10 +46,10 @@ export default function LoginPage() {
       </div>
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label htmlFor="email">Correo</label>
+          <label htmlFor="email">Usuario o correo</label>
           <input
             id="email"
-            type="email"
+            type="text"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}

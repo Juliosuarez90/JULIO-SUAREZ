@@ -38,6 +38,25 @@ describe("LoginPage", () => {
     );
   });
 
+  it("appends the internal domain when the user types a plain username", async () => {
+    render(<LoginPage />);
+
+    fireEvent.change(screen.getByLabelText(/correo/i), {
+      target: { value: "cajera1" },
+    });
+    fireEvent.change(screen.getByLabelText(/contraseña/i), {
+      target: { value: "clave-segura" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /ingresar/i }));
+
+    await waitFor(() =>
+      expect(signInWithPassword).toHaveBeenCalledWith({
+        email: "cajera1@optimo.local",
+        password: "clave-segura",
+      })
+    );
+  });
+
   it("shows a Spanish error message when signInWithPassword rejects (network failure)", async () => {
     signInWithPassword.mockRejectedValue(new Error("network down"));
 

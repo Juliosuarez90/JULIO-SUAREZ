@@ -64,14 +64,15 @@ describe.skipIf(!process.env.RUN_API_TESTS)("POST /api/usuarios", () => {
   });
 
   it("un usuario que no es master recibe 403 y no crea nada", async () => {
-    const email = `rechazado-${Date.now()}@lavado.test`;
+    const usuario = `rechazado-${Date.now()}`;
+    const email = `${usuario}@optimo.local`;
     const res = await fetch(`${APP_URL}/api/usuarios`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${noMasterAccessToken}`,
       },
-      body: JSON.stringify({ email, password: "clave-segura-123" }),
+      body: JSON.stringify({ usuario, password: "clave-segura-123" }),
     });
     expect(res.status).toBe(403);
 
@@ -90,15 +91,16 @@ describe.skipIf(!process.env.RUN_API_TESTS)("POST /api/usuarios", () => {
     expect(data).toEqual([]);
   });
 
-  it("el master puede crear una cuenta nueva", async () => {
-    const email = `nuevo-cajera-${Date.now()}@lavado.test`;
+  it("el master puede crear una cuenta nueva sin correo real", async () => {
+    const usuario = `nuevo-cajera-${Date.now()}`;
+    const email = `${usuario}@optimo.local`;
     const res = await fetch(`${APP_URL}/api/usuarios`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${masterAccessToken}`,
       },
-      body: JSON.stringify({ email, password: "clave-segura-123" }),
+      body: JSON.stringify({ usuario, password: "clave-segura-123" }),
     });
     expect(res.status).toBe(200);
     const body = await res.json();
@@ -107,5 +109,17 @@ describe.skipIf(!process.env.RUN_API_TESTS)("POST /api/usuarios", () => {
 
     const { data: users } = await supabase.auth.admin.listUsers();
     expect(users.users.some((u) => u.email === email)).toBe(true);
+  });
+
+  it("rechaza un usuario con @ en el nombre", async () => {
+    const res = await fetch(`${APP_URL}/api/usuarios`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${masterAccessToken}`,
+      },
+      body: JSON.stringify({ usuario: "con@arroba", password: "clave-segura-123" }),
+    });
+    expect(res.status).toBe(400);
   });
 });

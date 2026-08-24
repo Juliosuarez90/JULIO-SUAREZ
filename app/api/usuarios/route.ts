@@ -1,12 +1,24 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 
-export async function POST(request: Request) {
-  const { email, password } = await request.json();
+const USUARIO_PATTERN = /^[a-zA-Z0-9_.-]+$/;
+const DOMINIO_INTERNO = "optimo.local";
 
-  if (!email || !password) {
-    return NextResponse.json({ error: "Correo y contraseña son obligatorios" }, { status: 400 });
+export async function POST(request: Request) {
+  const { usuario, password } = await request.json();
+
+  if (!usuario || !password) {
+    return NextResponse.json({ error: "Usuario y contraseña son obligatorios" }, { status: 400 });
   }
+
+  if (!USUARIO_PATTERN.test(usuario)) {
+    return NextResponse.json(
+      { error: "El usuario solo puede tener letras, números, punto, guion o guion bajo" },
+      { status: 400 }
+    );
+  }
+
+  const email = `${usuario.trim().toLowerCase()}@${DOMINIO_INTERNO}`;
 
   const authHeader = request.headers.get("authorization") ?? "";
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice("Bearer ".length) : null;

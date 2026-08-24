@@ -6,7 +6,7 @@ import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { BackLink } from "@/components/BackLink";
 
 export default function CrearUsuarioPage() {
-  const [email, setEmail] = useState("");
+  const [usuario, setUsuario] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [exito, setExito] = useState<string | null>(null);
@@ -30,15 +30,15 @@ export default function CrearUsuarioPage() {
           "Content-Type": "application/json",
           Authorization: `Bearer ${session.access_token}`,
         },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ usuario, password }),
       });
       const body = await res.json();
       if (!res.ok) {
         setError(body.error ?? "No se pudo crear la cuenta");
         return;
       }
-      setExito(`Cuenta creada para ${body.email}`);
-      setEmail("");
+      setExito(`Cuenta creada para ${usuario}`);
+      setUsuario("");
       setPassword("");
     } catch {
       setError("No se pudo crear la cuenta, intenta de nuevo");
@@ -53,13 +53,15 @@ export default function CrearUsuarioPage() {
       <h1 className="text-xl font-semibold">Crear usuario</h1>
       <form onSubmit={submitOnce} className="space-y-4">
         <div>
-          <label htmlFor="email">Correo</label>
+          <label htmlFor="usuario">Usuario</label>
           <input
-            id="email"
-            type="email"
+            id="usuario"
+            type="text"
             required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            pattern="[a-zA-Z0-9_.\-]+"
+            title="Sin espacios ni @, solo letras, números, punto, guion o guion bajo"
+            value={usuario}
+            onChange={(e) => setUsuario(e.target.value)}
             className="mt-1 w-full rounded border p-2"
           />
         </div>

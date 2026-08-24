@@ -20,16 +20,16 @@ describe("CrearUsuarioPage", () => {
     getSession.mockResolvedValue({ data: { session: { access_token: "test-token" } } });
   });
 
-  it("envía correo, contraseña y el token de la sesión actual a /api/usuarios, y muestra éxito", async () => {
+  it("envía usuario, contraseña y el token de la sesión actual a /api/usuarios, y muestra éxito", async () => {
     fetchMock.mockResolvedValue({
       ok: true,
-      json: async () => ({ id: "u-1", email: "nueva@lavado.local" }),
+      json: async () => ({ id: "u-1", email: "nueva@optimo.local" }),
     });
 
     render(<CrearUsuarioPage />);
 
-    fireEvent.change(screen.getByLabelText(/correo/i), {
-      target: { value: "nueva@lavado.local" },
+    fireEvent.change(screen.getByLabelText(/usuario/i), {
+      target: { value: "nueva" },
     });
     fireEvent.change(screen.getByLabelText(/contraseña/i), {
       target: { value: "clave-segura-123" },
@@ -42,12 +42,12 @@ describe("CrearUsuarioPage", () => {
         expect.objectContaining({
           method: "POST",
           headers: expect.objectContaining({ Authorization: "Bearer test-token" }),
-          body: JSON.stringify({ email: "nueva@lavado.local", password: "clave-segura-123" }),
+          body: JSON.stringify({ usuario: "nueva", password: "clave-segura-123" }),
         })
       )
     );
     await waitFor(() =>
-      expect(screen.getByText(/cuenta creada para nueva@lavado.local/i)).toBeInTheDocument()
+      expect(screen.getByText(/cuenta creada para nueva/i)).toBeInTheDocument()
     );
   });
 
@@ -59,7 +59,7 @@ describe("CrearUsuarioPage", () => {
 
     render(<CrearUsuarioPage />);
 
-    fireEvent.change(screen.getByLabelText(/correo/i), { target: { value: "x@lavado.local" } });
+    fireEvent.change(screen.getByLabelText(/usuario/i), { target: { value: "x" } });
     fireEvent.change(screen.getByLabelText(/contraseña/i), { target: { value: "clave-segura-123" } });
     fireEvent.click(screen.getByRole("button", { name: /crear cuenta/i }));
 
@@ -73,7 +73,7 @@ describe("CrearUsuarioPage", () => {
 
     render(<CrearUsuarioPage />);
 
-    fireEvent.change(screen.getByLabelText(/correo/i), { target: { value: "x@lavado.local" } });
+    fireEvent.change(screen.getByLabelText(/usuario/i), { target: { value: "x" } });
     fireEvent.change(screen.getByLabelText(/contraseña/i), { target: { value: "clave-segura-123" } });
     fireEvent.click(screen.getByRole("button", { name: /crear cuenta/i }));
 
