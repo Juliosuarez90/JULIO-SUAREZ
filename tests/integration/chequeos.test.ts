@@ -102,6 +102,28 @@ describe("iniciarChequeo", () => {
     expect(lavadores).toEqual([{ lavador_id: lavadorId }]);
   });
 
+  it("saves the notasPertenencias text passed to it", async () => {
+    const notasPertenencias = "Cargador de celular en la puerta izquierda";
+    const chequeoId = await iniciarChequeo(supabase, {
+      vehiculoId,
+      tipoServicio: "Lavado completo",
+      registradoPor: usuarioId,
+      lavadores: [lavadorId],
+      encargadoId,
+      notasPertenencias,
+    });
+    createdChequeoIds.push(chequeoId);
+
+    const { data, error } = await supabase
+      .from("chequeos")
+      .select("notas_pertenencias")
+      .eq("id", chequeoId)
+      .single();
+
+    expect(error).toBeNull();
+    expect(data?.notas_pertenencias).toBe(notasPertenencias);
+  });
+
   it("rejects a chequeo with zero lavadores before calling the database", async () => {
     await expect(
       iniciarChequeo(supabase, {
