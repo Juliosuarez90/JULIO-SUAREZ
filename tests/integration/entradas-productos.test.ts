@@ -2,10 +2,10 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { createClient } from "@supabase/supabase-js";
 import { registrarEntradaProducto } from "@/lib/domain/productos";
 
-const supabase = createClient(
-  process.env.SUPABASE_TEST_URL!,
-  process.env.SUPABASE_TEST_SERVICE_ROLE_KEY!
-);
+const url = process.env.SUPABASE_TEST_URL!;
+const anonKey = process.env.SUPABASE_TEST_ANON_KEY!;
+
+const supabase = createClient(url, process.env.SUPABASE_TEST_SERVICE_ROLE_KEY!);
 
 let productoId: string;
 let usuarioId: string;
@@ -60,5 +60,24 @@ describe("registrarEntradaProducto", () => {
     await expect(
       registrarEntradaProducto(supabase, productoId, 0, undefined, usuarioId)
     ).rejects.toThrow(/mayor a cero/i);
+  });
+});
+
+describe("registrar_entrada_producto RPC rejects anonymous callers", () => {
+  it("rejects registrar_entrada_producto called with only the anon key (no session)", async () => {
+    const plainAnonClient = createClient(url, anonKey, {
+      auth: { persistSession: false },
+    });
+
+    const { data, error } = await plainAnonClient.rpc("registrar_entrada_producto", {
+      p_producto_id: productoId,
+      p_cantidad: 5,
+      p_notas: null,
+      p_registrado_por: usuarioId,
+    });
+
+    expect(data).toBeNull();
+    expect(error).not.toBeNull();
+    expect(error!.message).toMatch(/permission denied/i);
   });
 });
