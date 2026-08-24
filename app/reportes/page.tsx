@@ -7,12 +7,14 @@ import {
   totalesProductosUsados,
   rankingExcelenciaPorLavador,
   historialChequeos,
+  movimientosProducto,
 } from "@/lib/domain/reportes";
 import { calcularRangoPeriodo } from "@/lib/domain/periodo";
 import { RankingLavadores } from "@/components/RankingLavadores";
 import { ExportButtons } from "@/components/ExportButtons";
 import { PeriodoSelector } from "@/components/PeriodoSelector";
 import { BackLink } from "@/components/BackLink";
+import { ExportMovimientosButton } from "@/components/ExportMovimientosButton";
 
 // Default reporting window for the fixed-window sections below. The
 // ranking's .in() fan-out over falla ids is a hard PostgREST URL-length
@@ -44,13 +46,14 @@ export default async function ReportesPage({
   let totalesProductos: Awaited<ReturnType<typeof totalesProductosUsados>>;
   let rankingExcelencia: Awaited<ReturnType<typeof rankingExcelenciaPorLavador>>;
   let historialVehiculos: Awaited<ReturnType<typeof historialChequeos>>;
+  let movimientos: Awaited<ReturnType<typeof movimientosProducto>>;
   let lavadoresData: { id: string; nombre: string }[];
 
   // Server Component: an unhandled throw from any of these queries would
   // 500 the whole page. There is no error.tsx boundary in this app, so degrade
   // inline instead.
   try {
-    [historial, ranking, porPunto, stockBajo, totalesProductos, rankingExcelencia, historialVehiculos] =
+    [historial, ranking, porPunto, stockBajo, totalesProductos, rankingExcelencia, historialVehiculos, movimientos] =
       await Promise.all([
         historialFallas(supabase, { desde: desdeISO, hasta: hastaISO }),
         rankingFallasPorLavador(supabase, desdeISO, hastaISO),
@@ -59,6 +62,7 @@ export default async function ReportesPage({
         totalesProductosUsados(supabase, desdePeriodoISO, hastaPeriodoISO),
         rankingExcelenciaPorLavador(supabase, desdeISO, hastaISO),
         historialChequeos(supabase, desdePeriodoISO, hastaPeriodoISO),
+        movimientosProducto(supabase, desdePeriodoISO, hastaPeriodoISO),
       ]);
 
     const { data, error: lavadoresError } = await supabase
@@ -191,6 +195,41 @@ export default async function ReportesPage({
               </li>
             ))}
           </ul>
+        )}
+      </section>
+
+      <section>
+        <h2 className="mb-2 text-lg font-medium">Movimientos de productos</h2>
+        <ExportMovimientosButton movimientos={movimientos} />
+        {movimientos.length === 0 ? (
+          <p className="text-sm text-gray-600">Sin movimientos en este periodo.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr>
+                  <th className="pr-4">Fecha</th>
+                  <th className="pr-4">Producto</th>
+                  <th className="pr-4">Tipo</th>
+                  <th className="pr-4">Cantidad</th>
+                  <th>Unidad</th>
+                </tr>
+              </thead>
+              <tbody>
+                {movimientos.map((m, i) => (
+                  <tr key={i} className="border-t">
+                    <td className="pr-4 py-1">
+                      {new Date(m.fecha).toLocaleString("es-VE", { timeZone: "America/Caracas" })}
+                    </td>
+                    <td className="pr-4 py-1">{m.productoNombre}</td>
+                    <td className="pr-4 py-1">{m.tipo === "entrada" ? "Entrada" : "Salida"}</td>
+                    <td className="pr-4 py-1">{m.cantidad}</td>
+                    <td className="py-1">{m.unidadMedida}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
 

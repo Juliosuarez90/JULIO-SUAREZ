@@ -8,6 +8,7 @@ const OPERACION = [
   { href: "/chequeos/pendientes", titulo: "Chequeos pendientes" },
   { href: "/fallas/new", titulo: "Reportar falla" },
   { href: "/productos/registrar", titulo: "Registrar productos" },
+  { href: "/productos/entradas", titulo: "Registrar entrada de producto" },
   { href: "/reportes", titulo: "Reportes" },
   { href: "/mantenimientos", titulo: "Historial de mantenimientos" },
   { href: "/mantenimientos/new", titulo: "Registrar mantenimiento" },
