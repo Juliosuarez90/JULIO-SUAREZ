@@ -76,7 +76,11 @@ export function ChecklistForm({ puntos, onSubmit, disabled = false }: ChecklistF
           className="mt-1 w-full rounded border p-1"
         />
       </div>
-      <button type="submit" disabled={disabled} className="rounded bg-blue-600 px-4 py-2 text-white">
+      <button
+        type="submit"
+        disabled={disabled}
+        className="rounded bg-brand px-4 py-2 font-medium text-black hover:bg-brand-dark"
+      >
         Guardar chequeo
       </button>
     </form>

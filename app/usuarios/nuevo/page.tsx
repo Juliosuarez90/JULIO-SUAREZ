@@ -77,7 +77,7 @@ export default function CrearUsuarioPage() {
         <button
           type="submit"
           disabled={submitting}
-          className="w-full rounded bg-blue-600 p-2 text-white disabled:opacity-50"
+          className="w-full rounded bg-brand p-2 font-medium text-black hover:bg-brand-dark disabled:opacity-50"
         >
           Crear cuenta
         </button>

@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Control de Lavado",
-  description: "Control de calidad de lavado de vehículos",
+  title: "Óptimo",
+  description: "Control de calidad de lavado de vehículos — Argreca",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

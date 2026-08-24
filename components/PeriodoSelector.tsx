@@ -31,7 +31,7 @@ export function PeriodoSelector() {
           onClick={() => router.push(`/reportes?periodo=${op.valor}`)}
           className={
             op.valor === periodoActivo
-              ? "rounded bg-blue-600 px-3 py-1 text-white"
+              ? "rounded bg-brand px-3 py-1 font-medium text-black"
               : "rounded border px-3 py-1"
           }
         >

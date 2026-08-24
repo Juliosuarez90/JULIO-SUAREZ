@@ -31,7 +31,7 @@ export default async function MantenimientosPage() {
     <main className="mx-auto max-w-3xl space-y-4 p-4">
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-semibold">Historial de mantenimientos</h1>
-        <Link href="/mantenimientos/new" className="rounded bg-blue-600 px-4 py-2 text-white">
+        <Link href="/mantenimientos/new" className="rounded bg-brand px-4 py-2 font-medium text-black hover:bg-brand-dark">
           Registrar mantenimiento
         </Link>
       </div>

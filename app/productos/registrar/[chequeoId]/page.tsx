@@ -73,7 +73,7 @@ export default function RegistrarProductosFormPage() {
 
   return (
     <main className="mx-auto max-w-2xl space-y-4 p-4">
-      <Link href="/productos/registrar" className="text-sm text-blue-600 underline">
+      <Link href="/productos/registrar" className="text-sm text-brand underline">
         Volver
       </Link>
       <h1 className="text-xl font-semibold">Registrar productos</h1>

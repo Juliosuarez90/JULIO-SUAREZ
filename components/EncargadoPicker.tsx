@@ -98,7 +98,7 @@ export function EncargadoPicker({ value, onChange }: EncargadoPickerProps) {
               className="mt-1 w-full rounded border p-2"
             />
           </div>
-          <button type="submit" className="rounded bg-blue-600 px-3 py-2 text-white">
+          <button type="submit" className="rounded bg-brand px-3 py-2 font-medium text-black hover:bg-brand-dark">
             Guardar
           </button>
         </form>

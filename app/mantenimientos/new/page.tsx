@@ -120,7 +120,7 @@ export default function NuevoMantenimientoPage() {
           </div>
         )}
         {error && <p className="text-red-600">{error}</p>}
-        <button type="submit" className="rounded bg-blue-600 px-4 py-2 text-white">
+        <button type="submit" className="rounded bg-brand px-4 py-2 font-medium text-black hover:bg-brand-dark">
           Guardar mantenimiento
         </button>
       </form>

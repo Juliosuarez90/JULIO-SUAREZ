@@ -29,7 +29,7 @@ export default async function RegistrarProductosPage() {
         <ul className="divide-y">
           {chequeos.map((c) => (
             <li key={c.id} className="flex items-center justify-between py-2">
-              <Link href={`/productos/registrar/${c.id}`} className="text-blue-600 underline">
+              <Link href={`/productos/registrar/${c.id}`} className="text-brand underline">
                 {c.placa} — {c.tipoServicio} —{" "}
                 {new Date(c.fechaHora).toLocaleTimeString("es-VE", {
                   hour: "2-digit",

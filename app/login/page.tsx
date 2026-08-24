@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { useSubmitOnce } from "@/lib/forms/useSubmitOnce";
+import { Logo } from "@/components/Logo";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -38,7 +39,10 @@ export default function LoginPage() {
 
   return (
     <main className="mx-auto mt-24 max-w-sm p-4">
-      <h1 className="mb-4 text-xl font-semibold">Control de Lavado</h1>
+      <div className="mb-6 flex flex-col items-center gap-3">
+        <Logo className="h-20 w-auto" />
+        <h1 className="text-xl font-semibold">Óptimo</h1>
+      </div>
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
           <label htmlFor="email">Correo</label>
@@ -66,7 +70,7 @@ export default function LoginPage() {
         <button
           type="submit"
           disabled={submitting}
-          className="w-full rounded bg-blue-600 p-2 text-white disabled:opacity-50"
+          className="w-full rounded bg-brand p-2 font-medium text-black hover:bg-brand-dark disabled:opacity-50"
         >
           Ingresar
         </button>
