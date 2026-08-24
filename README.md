@@ -1,36 +1,57 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Control de Lavado
 
-## Getting Started
+PWA de control de calidad para un autolavado en Venezuela. Next.js (App
+Router) + Supabase (Postgres, Auth, Storage).
 
-First, run the development server:
+## Qué hace
+
+- Chequeo de lavado con checklist de 14 puntos fijos (Excelente/Corregir
+  por punto, con descripción obligatoria para cada "Corregir").
+- Reporte de fallas (con fotos) fuera del flujo de chequeo.
+- Catálogos: vehículos, productos, equipos, tipos de servicio, lavadores
+  (roster sin cuenta de acceso), encargados (roster sin cuenta de acceso).
+- Registro de uso de productos por chequeo, separado del flujo de
+  inspección (lo hace la cajera después).
+- Historial de mantenimiento de equipos.
+- Reportes: historial de vehículos por periodo (hoy/semana/mes/año),
+  ranking de fallas y de "mejor lavador" por lavador, totales de
+  productos usados, alerta de stock mínimo.
+- Un usuario "master" (el dueño) puede crear nuevas cuentas de acceso
+  (encargados, cajeras) desde la propia app, vía una Route Handler que
+  verifica el permiso del lado del servidor antes de usar la clave de
+  servicio de Supabase.
+
+## Desarrollo local
+
+Necesita la CLI de Supabase y Docker corriendo:
 
 ```bash
+npx supabase start
+npx supabase db reset   # aplica todas las migraciones
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Variables de entorno (`.env.local`): `NEXT_PUBLIC_SUPABASE_URL`,
+`NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Pruebas
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npx dotenv -e .env.test.local -- npm test   # suite completa (unitarias + integración)
+npx tsc --noEmit
+npm run build
+```
 
-## Learn More
+## Proceso de desarrollo
 
-To learn more about Next.js, take a look at the following resources:
+Este proyecto sigue brainstorming → spec → plan → implementación por
+subagentes con revisión en cada tarea (ver `docs/superpowers/`). Cada
+funcionalidad tiene su documento de diseño y su plan de implementación
+en `docs/superpowers/specs/` y `docs/superpowers/plans/`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Despliegue
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Desplegado en Vercel, conectado a este repositorio (rama `master` =
+producción). Base de datos en Supabase Cloud. Las migraciones en
+`supabase/migrations/` son la fuente de verdad del esquema — se aplican
+en orden tanto en local como en el proyecto de producción.
