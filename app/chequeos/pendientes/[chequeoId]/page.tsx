@@ -78,7 +78,11 @@ export default function CompletarChecklistPage() {
         {chequeo ? `${chequeo.placa} — ${chequeo.tipoServicio}` : "Cargando chequeo..."}
       </p>
       {error && <p className="text-red-600">{error}</p>}
-      <ChecklistForm puntos={puntos} onSubmit={submitOnce} disabled={submitting} />
+      {puntos.length > 0 ? (
+        <ChecklistForm puntos={puntos} onSubmit={submitOnce} disabled={submitting} />
+      ) : (
+        <p className="text-sm text-gray-600">Cargando checklist...</p>
+      )}
     </main>
   );
 }
