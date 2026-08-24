@@ -13,6 +13,7 @@ import { ChecklistForm } from "@/components/ChecklistForm";
 import { TipoServicioPicker } from "@/components/TipoServicioPicker";
 import { useSubmitOnce } from "@/lib/forms/useSubmitOnce";
 import { useDraft } from "@/lib/forms/useDraft";
+import { BackLink } from "@/components/BackLink";
 import type { ChequeoItemInput, PuntoChecklist } from "@/lib/domain/types";
 
 export default function NuevoChequeoPage() {
@@ -61,6 +62,7 @@ export default function NuevoChequeoPage() {
 
   return (
     <main className="mx-auto max-w-2xl space-y-4 p-4">
+      <BackLink />
       <h1 className="text-xl font-semibold">Nuevo chequeo de lavado</h1>
       <VehiculoPicker value={vehiculoId} onChange={setVehiculoId} />
       <TipoServicioPicker

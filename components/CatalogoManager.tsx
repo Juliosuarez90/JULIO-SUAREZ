@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { listarActivos, crearItem, desactivarItem } from "@/lib/domain/catalogos";
+import { BackLink } from "@/components/BackLink";
 
 interface CampoTexto {
   nombre: string;
@@ -76,7 +77,8 @@ export function CatalogoManager<T extends { id: string }>({
   }
 
   return (
-    <section className="mx-auto max-w-2xl p-4">
+    <section className="mx-auto max-w-2xl space-y-4 p-4">
+      <BackLink />
       <h1 className="mb-4 text-lg font-semibold">{titulo}</h1>
       {/* Shared by the three operations (cargar / agregar / desactivar), so it
           lives outside the form rather than inside it. */}

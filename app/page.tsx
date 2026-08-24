@@ -26,9 +26,12 @@ function ModuloCard({ href, titulo }: { href: string; titulo: string }) {
   return (
     <Link
       href={href}
-      className="block rounded-lg border border-white/15 bg-white/[0.03] p-4 transition hover:border-brand hover:bg-white/[0.06]"
+      className="flex items-center justify-between gap-2 rounded-lg border border-white/25 border-l-4 border-l-brand bg-white/[0.07] p-4 shadow-sm transition hover:bg-white/[0.12] active:bg-white/[0.16]"
     >
       <span className="font-medium">{titulo}</span>
+      <span className="text-brand" aria-hidden="true">
+        ›
+      </span>
     </Link>
   );
 }

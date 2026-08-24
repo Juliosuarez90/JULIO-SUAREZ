@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { listarChequeosRecientes } from "@/lib/domain/registroProductos";
+import { BackLink } from "@/components/BackLink";
 
 export default async function RegistrarProductosPage() {
   const supabase = await createServerSupabaseClient();
@@ -11,7 +12,8 @@ export default async function RegistrarProductosPage() {
   } catch {
     return (
       <main className="mx-auto max-w-2xl space-y-4 p-4">
-        <h1 className="text-xl font-semibold">Registrar productos</h1>
+        <BackLink />
+      <h1 className="text-xl font-semibold">Registrar productos</h1>
         <p className="text-red-600">
           No se pudieron cargar los chequeos recientes. Intenta de nuevo más tarde.
         </p>
@@ -21,6 +23,7 @@ export default async function RegistrarProductosPage() {
 
   return (
     <main className="mx-auto max-w-2xl space-y-4 p-4">
+      <BackLink />
       <h1 className="text-xl font-semibold">Registrar productos</h1>
       <p className="text-sm text-gray-600">Chequeos de las últimas 12 horas.</p>
       {chequeos.length === 0 ? (

@@ -12,6 +12,7 @@ import { calcularRangoPeriodo } from "@/lib/domain/periodo";
 import { RankingLavadores } from "@/components/RankingLavadores";
 import { ExportButtons } from "@/components/ExportButtons";
 import { PeriodoSelector } from "@/components/PeriodoSelector";
+import { BackLink } from "@/components/BackLink";
 
 // Default reporting window for the fixed-window sections below. The
 // ranking's .in() fan-out over falla ids is a hard PostgREST URL-length
@@ -68,7 +69,8 @@ export default async function ReportesPage({
   } catch {
     return (
       <main className="mx-auto max-w-4xl space-y-4 p-4">
-        <h1 className="text-xl font-semibold">Reportes</h1>
+        <BackLink />
+      <h1 className="text-xl font-semibold">Reportes</h1>
         <p className="text-red-600">
           No se pudieron cargar los reportes. Intenta de nuevo más tarde.
         </p>
@@ -90,6 +92,7 @@ export default async function ReportesPage({
 
   return (
     <main className="mx-auto max-w-4xl space-y-8 p-4">
+      <BackLink />
       <h1 className="text-xl font-semibold">Reportes</h1>
 
       <PeriodoSelector />

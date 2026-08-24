@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useSubmitOnce } from "@/lib/forms/useSubmitOnce";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
+import { BackLink } from "@/components/BackLink";
 
 export default function CrearUsuarioPage() {
   const [email, setEmail] = useState("");
@@ -48,6 +49,7 @@ export default function CrearUsuarioPage() {
 
   return (
     <main className="mx-auto mt-12 max-w-sm space-y-4 p-4">
+      <BackLink />
       <h1 className="text-xl font-semibold">Crear usuario</h1>
       <form onSubmit={submitOnce} className="space-y-4">
         <div>

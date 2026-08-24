@@ -6,6 +6,7 @@ import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { listarActivos } from "@/lib/domain/catalogos";
 import { registrarMantenimiento } from "@/lib/domain/mantenimientos";
 import { useCurrentUser } from "@/lib/auth/useCurrentUser";
+import { BackLink } from "@/components/BackLink";
 import type { Equipo } from "@/lib/domain/types";
 
 interface FallaAbierta {
@@ -70,6 +71,7 @@ export default function NuevoMantenimientoPage() {
 
   return (
     <main className="mx-auto max-w-2xl space-y-4 p-4">
+      <BackLink />
       <h1 className="text-xl font-semibold">Registrar mantenimiento</h1>
       <form onSubmit={handleSubmit} className="space-y-2">
         <div>

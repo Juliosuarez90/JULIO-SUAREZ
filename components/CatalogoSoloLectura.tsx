@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { listarActivos } from "@/lib/domain/catalogos";
+import { BackLink } from "@/components/BackLink";
 
 interface CatalogoSoloLecturaProps<T extends { id: string }> {
   tabla: string;
@@ -44,7 +45,8 @@ export function CatalogoSoloLectura<T extends { id: string }>({
   }, [tabla, ordenarPor]);
 
   return (
-    <section className="mx-auto max-w-2xl p-4">
+    <section className="mx-auto max-w-2xl space-y-4 p-4">
+      <BackLink />
       <h1 className="mb-4 text-lg font-semibold">{titulo}</h1>
       {nota && <p className="mb-4 text-sm text-gray-600">{nota}</p>}
       {error && <p className="mb-2 text-red-600">{error}</p>}

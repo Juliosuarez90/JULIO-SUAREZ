@@ -1,5 +1,6 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import Link from "next/link";
+import { BackLink } from "@/components/BackLink";
 
 interface MantenimientoRow {
   id: string;
@@ -29,6 +30,7 @@ export default async function MantenimientosPage() {
 
   return (
     <main className="mx-auto max-w-3xl space-y-4 p-4">
+      <BackLink />
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-semibold">Historial de mantenimientos</h1>
         <Link href="/mantenimientos/new" className="rounded bg-brand px-4 py-2 font-medium text-black hover:bg-brand-dark">
