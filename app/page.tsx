@@ -5,6 +5,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 const OPERACION = [
   { href: "/chequeos/new", titulo: "Nuevo chequeo de lavado" },
+  { href: "/chequeos/pendientes", titulo: "Chequeos pendientes" },
   { href: "/fallas/new", titulo: "Reportar falla" },
   { href: "/productos/registrar", titulo: "Registrar productos" },
   { href: "/reportes", titulo: "Reportes" },

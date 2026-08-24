@@ -6,9 +6,11 @@ import { useParams, useRouter } from "next/navigation";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { listarActivos } from "@/lib/domain/catalogos";
 import { registrarUsoProducto } from "@/lib/domain/productos";
+import { listarUsosProductoDeChequeo } from "@/lib/domain/registroProductos";
 import { ProductoUsoForm } from "@/components/ProductoUsoForm";
 import { useSubmitOnce } from "@/lib/forms/useSubmitOnce";
 import type { Producto } from "@/lib/domain/types";
+import type { UsoProductoRegistrado } from "@/lib/domain/registroProductos";
 
 interface ChequeoResumen {
   placa: string;
@@ -21,6 +23,7 @@ export default function RegistrarProductosFormPage() {
   const [productos, setProductos] = useState<Producto[]>([]);
   const [chequeo, setChequeo] = useState<ChequeoResumen | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [usosExistentes, setUsosExistentes] = useState<UsoProductoRegistrado[]>([]);
 
   useEffect(() => {
     const supabase = createBrowserSupabaseClient();
@@ -52,6 +55,10 @@ export default function RegistrarProductosFormPage() {
       }
     }
     cargarChequeo();
+
+    listarUsosProductoDeChequeo(supabase, chequeoId)
+      .then(setUsosExistentes)
+      .catch(() => setError("No se pudieron cargar los productos ya registrados"));
   }, [chequeoId]);
 
   async function handleSubmit(usos: { productoId: string; cantidad: number }[]) {
@@ -80,6 +87,18 @@ export default function RegistrarProductosFormPage() {
       <p className="text-sm text-gray-600">
         {chequeo ? `${chequeo.placa} — ${chequeo.tipoServicio}` : "Cargando chequeo..."}
       </p>
+      {usosExistentes.length > 0 && (
+        <div className="rounded border p-3">
+          <p className="mb-2 font-medium">Productos ya registrados</p>
+          <ul className="divide-y">
+            {usosExistentes.map((u, i) => (
+              <li key={i} className="py-1 text-sm">
+                {u.productoNombre} — {u.cantidad} {u.unidadMedida}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {error && <p className="text-red-600">{error}</p>}
       <ProductoUsoForm productos={productos} onSubmit={submitOnce} disabled={submitting} />
     </main>
