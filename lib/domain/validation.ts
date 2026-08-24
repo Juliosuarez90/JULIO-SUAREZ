@@ -28,13 +28,16 @@ export const fallaSchema = z.object({
   productoId: z.string().nullable(),
 });
 
-export const crearChequeoSchema = z.object({
+export const iniciarChequeoSchema = z.object({
   vehiculoId: z.string().min(1),
   tipoServicio: z.string().min(1, "El tipo de servicio es obligatorio"),
   registradoPor: z.string().min(1),
   lavadores: z.array(z.string()).min(1, "Debe indicar al menos un lavador"),
   encargadoId: z.string().min(1, "Debe indicar un encargado"),
   notasPertenencias: z.string().optional(),
+});
+
+export const completarChecklistSchema = z.object({
   items: z
     .array(
       z.object({

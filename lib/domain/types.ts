@@ -56,13 +56,12 @@ export interface ChequeoItemInput {
   descripcionFalla?: string;
 }
 
-export interface CrearChequeoInput {
+export interface IniciarChequeoInput {
   vehiculoId: string;
   tipoServicio: string;
   registradoPor: string;
   lavadores: string[];
   encargadoId: string;
-  items: ChequeoItemInput[];
   notasPertenencias?: string;
 }
 

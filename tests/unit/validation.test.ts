@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { fallaSchema, crearChequeoSchema } from "@/lib/domain/validation";
+import { fallaSchema, iniciarChequeoSchema, completarChecklistSchema } from "@/lib/domain/validation";
 
 describe("fallaSchema", () => {
   it("rejects a falla without a description", () => {
@@ -25,9 +25,35 @@ describe("fallaSchema", () => {
   });
 });
 
-// Builds a valid base payload for crearChequeoSchema: 14 checklist items, all "excelente".
-// Tests override the item at `overrideIndex` to exercise the "corregir" branch.
-function buildChequeoPayload(overrideIndex?: number, overrideItem?: Record<string, unknown>) {
+describe("iniciarChequeoSchema", () => {
+  const basePayload = {
+    vehiculoId: "veh-1",
+    tipoServicio: "completo",
+    registradoPor: "user-1",
+    lavadores: ["lavador-1"],
+    encargadoId: "encargado-1",
+  };
+
+  it("accepts a valid payload without notasPertenencias", () => {
+    const result = iniciarChequeoSchema.safeParse(basePayload);
+    expect(result.success).toBe(true);
+  });
+
+  it("rejects a payload with zero lavadores", () => {
+    const result = iniciarChequeoSchema.safeParse({ ...basePayload, lavadores: [] });
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects a payload with a blank encargadoId", () => {
+    const result = iniciarChequeoSchema.safeParse({ ...basePayload, encargadoId: "" });
+    expect(result.success).toBe(false);
+  });
+});
+
+// Builds a valid completarChecklistSchema payload: 14 checklist items, all
+// "excelente". Tests override the item at `overrideIndex` to exercise the
+// "corregir" branch.
+function buildChecklistPayload(overrideIndex?: number, overrideItem?: Record<string, unknown>) {
   const items = Array.from({ length: 14 }, (_, index) => {
     if (overrideIndex !== undefined && index === overrideIndex) {
       return {
@@ -42,46 +68,45 @@ function buildChequeoPayload(overrideIndex?: number, overrideItem?: Record<strin
     };
   });
 
-  return {
-    vehiculoId: "veh-1",
-    tipoServicio: "completo",
-    registradoPor: "user-1",
-    lavadores: ["lavador-1"],
-    encargadoId: "encargado-1",
-    items,
-  };
+  return { items };
 }
 
-describe("crearChequeoSchema", () => {
+describe("completarChecklistSchema", () => {
   it("rejects a corregir item with a blank descripcionFalla", () => {
-    const payload = buildChequeoPayload(0, {
+    const payload = buildChecklistPayload(0, {
       resultado: "corregir",
       descripcionFalla: "",
     });
-    const result = crearChequeoSchema.safeParse(payload);
+    const result = completarChecklistSchema.safeParse(payload);
     expect(result.success).toBe(false);
   });
 
   it("rejects a corregir item with a missing descripcionFalla", () => {
-    const payload = buildChequeoPayload(0, {
+    const payload = buildChecklistPayload(0, {
       resultado: "corregir",
     });
-    const result = crearChequeoSchema.safeParse(payload);
+    const result = completarChecklistSchema.safeParse(payload);
     expect(result.success).toBe(false);
   });
 
   it("accepts a corregir item with a non-empty descripcionFalla", () => {
-    const payload = buildChequeoPayload(0, {
+    const payload = buildChecklistPayload(0, {
       resultado: "corregir",
       descripcionFalla: "Rayón en el guardafango",
     });
-    const result = crearChequeoSchema.safeParse(payload);
+    const result = completarChecklistSchema.safeParse(payload);
     expect(result.success).toBe(true);
   });
 
-  it("accepts an all-excelente chequeo with no descripcionFalla anywhere", () => {
-    const payload = buildChequeoPayload();
-    const result = crearChequeoSchema.safeParse(payload);
+  it("accepts an all-excelente checklist with no descripcionFalla anywhere", () => {
+    const payload = buildChecklistPayload();
+    const result = completarChecklistSchema.safeParse(payload);
     expect(result.success).toBe(true);
+  });
+
+  it("rejects a checklist with fewer than 14 items", () => {
+    const payload = { items: buildChecklistPayload().items.slice(0, 13) };
+    const result = completarChecklistSchema.safeParse(payload);
+    expect(result.success).toBe(false);
   });
 });

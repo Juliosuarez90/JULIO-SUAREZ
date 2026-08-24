@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { createClient } from "@supabase/supabase-js";
-import { crearChequeo } from "@/lib/domain/chequeos";
+import { iniciarChequeo, completarChecklistChequeo } from "@/lib/domain/chequeos";
 
 const supabase = createClient(
   process.env.SUPABASE_TEST_URL!,
@@ -76,18 +76,14 @@ afterAll(async () => {
   }
 });
 
-describe("crearChequeo", () => {
-  it("creates a chequeo with its lavadores and 14 checklist items", async () => {
-    const chequeoId = await crearChequeo(supabase, {
+describe("iniciarChequeo", () => {
+  it("creates a chequeo with its lavadores and zero checklist items", async () => {
+    const chequeoId = await iniciarChequeo(supabase, {
       vehiculoId,
       tipoServicio: "Lavado completo",
       registradoPor: usuarioId,
       lavadores: [lavadorId],
       encargadoId,
-      items: puntoIds.map((puntoChecklistId) => ({
-        puntoChecklistId,
-        resultado: "excelente" as const,
-      })),
     });
 
     expect(chequeoId).toBeTruthy();
@@ -97,7 +93,7 @@ describe("crearChequeo", () => {
       .from("chequeo_items")
       .select("id")
       .eq("chequeo_id", chequeoId);
-    expect(items).toHaveLength(14);
+    expect(items).toHaveLength(0);
 
     const { data: lavadores } = await supabase
       .from("chequeo_lavadores")
@@ -108,17 +104,64 @@ describe("crearChequeo", () => {
 
   it("rejects a chequeo with zero lavadores before calling the database", async () => {
     await expect(
-      crearChequeo(supabase, {
+      iniciarChequeo(supabase, {
         vehiculoId,
         tipoServicio: "Lavado completo",
         registradoPor: usuarioId,
         lavadores: [],
         encargadoId,
-        items: puntoIds.map((puntoChecklistId) => ({
-          puntoChecklistId,
-          resultado: "excelente" as const,
-        })),
       })
     ).rejects.toThrow(/al menos un lavador/i);
+  });
+});
+
+describe("completarChecklistChequeo", () => {
+  it("adds the 14 checklist items to an already-iniciado chequeo", async () => {
+    const chequeoId = await iniciarChequeo(supabase, {
+      vehiculoId,
+      tipoServicio: "Lavado completo",
+      registradoPor: usuarioId,
+      lavadores: [lavadorId],
+      encargadoId,
+    });
+    createdChequeoIds.push(chequeoId);
+
+    await completarChecklistChequeo(
+      supabase,
+      chequeoId,
+      usuarioId,
+      puntoIds.map((puntoChecklistId) => ({
+        puntoChecklistId,
+        resultado: "excelente" as const,
+      }))
+    );
+
+    const { data: items } = await supabase
+      .from("chequeo_items")
+      .select("id")
+      .eq("chequeo_id", chequeoId);
+    expect(items).toHaveLength(14);
+  });
+
+  it("rejects completing the checklist a second time for the same chequeo", async () => {
+    const chequeoId = await iniciarChequeo(supabase, {
+      vehiculoId,
+      tipoServicio: "Lavado completo",
+      registradoPor: usuarioId,
+      lavadores: [lavadorId],
+      encargadoId,
+    });
+    createdChequeoIds.push(chequeoId);
+
+    const items = puntoIds.map((puntoChecklistId) => ({
+      puntoChecklistId,
+      resultado: "excelente" as const,
+    }));
+
+    await completarChecklistChequeo(supabase, chequeoId, usuarioId, items);
+
+    await expect(
+      completarChecklistChequeo(supabase, chequeoId, usuarioId, items)
+    ).rejects.toThrow(/ya tiene el checklist completado/i);
   });
 });
