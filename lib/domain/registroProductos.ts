@@ -70,8 +70,7 @@ export async function listarChequeosPendientes(supabase: SupabaseClient): Promis
   const { data: chequeos, error: chequeosError } = await supabase
     .from("chequeos")
     .select("id, tipo_servicio, fecha_hora, vehiculos(placa, marca_modelo), encargados(nombre)")
-    .order("fecha_hora", { ascending: false })
-    .limit(100);
+    .order("fecha_hora", { ascending: false });
   if (chequeosError) throw new Error(chequeosError.message);
 
   const filas = (chequeos ?? []) as unknown as FilaChequeoPendiente[];
@@ -88,6 +87,7 @@ export async function listarChequeosPendientes(supabase: SupabaseClient): Promis
 
   return filas
     .filter((c) => !chequeoIdsConItems.has(c.id))
+    .slice(0, 100)
     .map((c) => ({
       id: c.id,
       placa: c.vehiculos?.placa ?? "—",

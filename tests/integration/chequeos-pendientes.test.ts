@@ -117,6 +117,41 @@ describe("listarChequeosPendientes", () => {
     expect(pendientes.some((p) => p.id === pendienteId)).toBe(true);
     expect(pendientes.some((p) => p.id === completoId)).toBe(false);
   });
+
+  it("keeps an older pending chequeo visible even after several newer chequeos are completed", async () => {
+    const pendienteId = await iniciarChequeo(supabase, {
+      vehiculoId,
+      tipoServicio: "Lavado completo",
+      registradoPor: usuarioId,
+      lavadores: [lavadorId],
+      encargadoId,
+    });
+    createdChequeoIds.push(pendienteId);
+
+    for (let i = 0; i < 5; i++) {
+      const completoId = await iniciarChequeo(supabase, {
+        vehiculoId,
+        tipoServicio: "Lavado completo",
+        registradoPor: usuarioId,
+        lavadores: [lavadorId],
+        encargadoId,
+      });
+      createdChequeoIds.push(completoId);
+      await completarChecklistChequeo(
+        supabase,
+        completoId,
+        usuarioId,
+        puntoIds.map((puntoChecklistId) => ({
+          puntoChecklistId,
+          resultado: "excelente" as const,
+        }))
+      );
+    }
+
+    const pendientes = await listarChequeosPendientes(supabase);
+
+    expect(pendientes.some((p) => p.id === pendienteId)).toBe(true);
+  });
 });
 
 describe("listarUsosProductoDeChequeo", () => {
