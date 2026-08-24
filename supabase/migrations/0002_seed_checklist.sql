@@ -1,0 +1,15 @@
+insert into puntos_checklist (nombre, orden) values
+  ('Retrovisores', 1),
+  ('Vidrios', 2),
+  ('Tapicería', 3),
+  ('Alfombras', 4),
+  ('Orillas puertas', 5),
+  ('Maletera', 6),
+  ('Exterior vehículo', 7),
+  ('Guardafangos', 8),
+  ('Rines', 9),
+  ('Cauchos', 10),
+  ('Motor', 11),
+  ('Transmisión', 12),
+  ('Chasis', 13),
+  ('Cajón o Platabanda', 14);

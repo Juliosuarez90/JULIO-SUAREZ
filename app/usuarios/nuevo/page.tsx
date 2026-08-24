@@ -1,0 +1,87 @@
+"use client";
+
+import { useState } from "react";
+import { useSubmitOnce } from "@/lib/forms/useSubmitOnce";
+import { createBrowserSupabaseClient } from "@/lib/supabase/client";
+
+export default function CrearUsuarioPage() {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [exito, setExito] = useState<string | null>(null);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setExito(null);
+    try {
+      const supabase = createBrowserSupabaseClient();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (!session) {
+        setError("Tu sesión expiró, vuelve a iniciar sesión e intenta de nuevo");
+        return;
+      }
+      const res = await fetch("/api/usuarios", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({ email, password }),
+      });
+      const body = await res.json();
+      if (!res.ok) {
+        setError(body.error ?? "No se pudo crear la cuenta");
+        return;
+      }
+      setExito(`Cuenta creada para ${body.email}`);
+      setEmail("");
+      setPassword("");
+    } catch {
+      setError("No se pudo crear la cuenta, intenta de nuevo");
+    }
+  }
+
+  const { submitting, run: submitOnce } = useSubmitOnce(handleSubmit);
+
+  return (
+    <main className="mx-auto mt-12 max-w-sm space-y-4 p-4">
+      <h1 className="text-xl font-semibold">Crear usuario</h1>
+      <form onSubmit={submitOnce} className="space-y-4">
+        <div>
+          <label htmlFor="email">Correo</label>
+          <input
+            id="email"
+            type="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="mt-1 w-full rounded border p-2"
+          />
+        </div>
+        <div>
+          <label htmlFor="password">Contraseña</label>
+          <input
+            id="password"
+            type="password"
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className="mt-1 w-full rounded border p-2"
+          />
+        </div>
+        {error && <p className="text-red-600">{error}</p>}
+        {exito && <p className="text-green-700">{exito}</p>}
+        <button
+          type="submit"
+          disabled={submitting}
+          className="w-full rounded bg-blue-600 p-2 text-white disabled:opacity-50"
+        >
+          Crear cuenta
+        </button>
+      </form>
+    </main>
+  );
+}

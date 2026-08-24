@@ -36,7 +36,16 @@ Vitest + `@testing-library/react` for tests, `xlsx` (SheetJS) and `jspdf` +
   puertas, Maletera, Exterior vehículo, Guardafangos, Rines, Cauchos, Motor,
   Transmisión, Chasis, Cajón o Platabanda (spec §4).
 - A `chequeo_item` marked `corregir` always requires a `fallas.descripcion`
-  — enforced in the domain layer, not just the UI (spec §6).
+  — enforced in the domain layer, not just the UI (spec §6). Concretely:
+  `crear_chequeo` (Task 2) creates the linked `fallas` row atomically for
+  every `corregir` item in the same transaction as the `chequeo_items`
+  insert, and raises if the description is missing; `crearChequeoSchema`
+  (Task 5) mirrors that requirement client-side via `superRefine`. This is
+  a preflight ruling — the original plan text stated this requirement but
+  never wired it into Tasks 2/5/7/8; see the SDD ledger for the full
+  rationale. Photo attachment for these auto-created fallas is out of
+  scope for this pass (only the description is spec-mandatory); it can be
+  added later by reusing `uploadFallaFoto` (Task 9).
 - Stock decrement on product use must be atomic under concurrent writes
   (spec §6) — implemented as a single Postgres function, not two round
   trips from the client.
@@ -162,9 +171,13 @@ git commit -m "chore: scaffold Next.js app with Tailwind and Vitest"
 - [ ] **Step 1: Install and initialize the Supabase CLI**
 
 ```bash
-npm install --save-dev supabase
+npm install --save-dev supabase dotenv-cli
 npx supabase init
 ```
+
+(`dotenv-cli` is required by the `npx dotenv -e .env.test.local -- ...` test
+commands used later in this task and in every integration-test task after
+it.)
 
 - [ ] **Step 2: Start the local Supabase stack**
 
@@ -361,6 +374,8 @@ declare
   v_chequeo_id uuid;
   v_lavador uuid;
   v_item jsonb;
+  v_item_id uuid;
+  v_descripcion_falla text;
 begin
   if array_length(p_lavadores, 1) is null then
     raise exception 'Debe indicar al menos un lavador';
@@ -376,13 +391,25 @@ begin
   end loop;
 
   for v_item in select * from jsonb_array_elements(p_items) loop
+    v_descripcion_falla := v_item->>'descripcion_falla';
+
+    if (v_item->>'resultado') = 'corregir' and coalesce(trim(v_descripcion_falla), '') = '' then
+      raise exception 'Debe indicar una descripción de falla para cada punto marcado como Corregir';
+    end if;
+
     insert into chequeo_items (chequeo_id, punto_checklist_id, resultado, nota_pertenencias)
     values (
       v_chequeo_id,
       (v_item->>'punto_checklist_id')::uuid,
       (v_item->>'resultado')::resultado_checklist,
       v_item->>'nota_pertenencias'
-    );
+    )
+    returning id into v_item_id;
+
+    if (v_item->>'resultado') = 'corregir' then
+      insert into fallas (chequeo_item_id, vehiculo_id, descripcion, reportado_por, estado)
+      values (v_item_id, p_vehiculo_id, v_descripcion_falla, p_registrado_por, 'abierta');
+    end if;
   end loop;
 
   return v_chequeo_id;
@@ -423,6 +450,15 @@ Create `.env.test.local` (values from `npx supabase status`):
 ```
 SUPABASE_TEST_URL=http://127.0.0.1:54321
 SUPABASE_TEST_SERVICE_ROLE_KEY=<service_role key from supabase status>
+```
+
+Also create `.env.local` (same `npx supabase status` output — the `anon key`
+this time) so `npm run dev` works for manual/browser verification from Task 4
+onward:
+
+```
+NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
+NEXT_PUBLIC_SUPABASE_ANON_KEY=<anon key from supabase status>
 ```
 
 Add `.env.test.local` and `.env.local` to `.gitignore` if not already present.
@@ -924,6 +960,7 @@ export interface ChequeoItemInput {
   puntoChecklistId: string;
   resultado: ResultadoChecklist;
   notaPertenencias?: string;
+  descripcionFalla?: string;
 }
 
 export interface CrearChequeoInput {
@@ -987,9 +1024,21 @@ export const crearChequeoSchema = z.object({
         puntoChecklistId: z.string().min(1),
         resultado: z.enum(["excelente", "corregir"]),
         notaPertenencias: z.string().optional(),
+        descripcionFalla: z.string().optional(),
       })
     )
-    .length(14, "Debe evaluar los 14 puntos del checklist"),
+    .length(14, "Debe evaluar los 14 puntos del checklist")
+    .superRefine((items, ctx) => {
+      items.forEach((item, index) => {
+        if (item.resultado === "corregir" && !item.descripcionFalla?.trim()) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: "Debe describir la falla para cada punto marcado como Corregir",
+            path: [index, "descripcionFalla"],
+          });
+        }
+      });
+    }),
 });
 ```
 
@@ -1478,6 +1527,7 @@ export async function crearChequeo(
       punto_checklist_id: item.puntoChecklistId,
       resultado: item.resultado,
       nota_pertenencias: item.notaPertenencias ?? null,
+      descripcion_falla: item.descripcionFalla ?? null,
     })),
   });
 
@@ -1531,16 +1581,29 @@ const puntos = [
 ];
 
 describe("ChecklistForm", () => {
-  it("defaults every point to excelente and lets the user mark corregir", () => {
+  it("defaults every point to excelente and lets the user mark corregir with a required falla description", () => {
     const onSubmit = vi.fn();
     render(<ChecklistForm puntos={puntos} onSubmit={onSubmit} />);
 
     fireEvent.click(screen.getByLabelText(/corregir.*vidrios/i));
+    fireEvent.change(screen.getByLabelText(/descripción de la falla.*vidrios/i), {
+      target: { value: "Vidrio trasero rayado" },
+    });
     fireEvent.click(screen.getByRole("button", { name: /guardar chequeo/i }));
 
     expect(onSubmit).toHaveBeenCalledWith([
-      { puntoChecklistId: "p1", resultado: "excelente", notaPertenencias: undefined },
-      { puntoChecklistId: "p2", resultado: "corregir", notaPertenencias: undefined },
+      {
+        puntoChecklistId: "p1",
+        resultado: "excelente",
+        notaPertenencias: undefined,
+        descripcionFalla: undefined,
+      },
+      {
+        puntoChecklistId: "p2",
+        resultado: "corregir",
+        notaPertenencias: undefined,
+        descripcionFalla: "Vidrio trasero rayado",
+      },
     ]);
   });
 });
@@ -1571,6 +1634,7 @@ export function ChecklistForm({ puntos, onSubmit }: ChecklistFormProps) {
     Object.fromEntries(puntos.map((p) => [p.id, "excelente" as const]))
   );
   const [pertenencias, setPertenencias] = useState<Record<string, string>>({});
+  const [descripcionesFalla, setDescripcionesFalla] = useState<Record<string, string>>({});
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -1578,6 +1642,7 @@ export function ChecklistForm({ puntos, onSubmit }: ChecklistFormProps) {
       puntoChecklistId: p.id,
       resultado: resultados[p.id],
       notaPertenencias: pertenencias[p.id] || undefined,
+      descripcionFalla: descripcionesFalla[p.id] || undefined,
     }));
     onSubmit(items);
   }
@@ -1605,6 +1670,20 @@ export function ChecklistForm({ puntos, onSubmit }: ChecklistFormProps) {
             />
             {` Corregir ${punto.nombre}`}
           </label>
+          {resultados[punto.id] === "corregir" && (
+            <div>
+              <label htmlFor={`descripcion-falla-${punto.id}`}>{`Descripción de la falla ${punto.nombre}`}</label>
+              <textarea
+                id={`descripcion-falla-${punto.id}`}
+                required
+                value={descripcionesFalla[punto.id] ?? ""}
+                onChange={(e) =>
+                  setDescripcionesFalla({ ...descripcionesFalla, [punto.id]: e.target.value })
+                }
+                className="mt-1 w-full rounded border p-1"
+              />
+            </div>
+          )}
           <div>
             <label htmlFor={`pertenencias-${punto.id}`}>Pertenencias encontradas</label>
             <input
@@ -1628,7 +1707,16 @@ export function ChecklistForm({ puntos, onSubmit }: ChecklistFormProps) {
 The radio labels intentionally include the visible checklist point name
 (`Excelente Retrovisores` / `Corregir Retrovisores`) so
 `getByLabelText(/corregir.*vidrios/i)` resolves to a single unambiguous
-element even with 14 repeated "Corregir" labels on the page.
+element even with 14 repeated "Corregir" labels on the page. Same reasoning
+for the falla-description textarea label (`Descripción de la falla
+Vidrios`) — it's per-point and only rendered once that point is marked
+`corregir`, so it stays unambiguous with `getByLabelText(/descripción de la
+falla.*vidrios/i)`.
+
+The falla description collected here becomes `fallas.descripcion` — `crear_chequeo`
+(Task 2) creates the linked `fallas` row itself, atomically, for every item
+marked `corregir`; `ChecklistForm` does not call `crearFalla` (Task 9)
+directly.
 
 - [ ] **Step 4: Run test to verify it passes**
 
@@ -2967,6 +3055,7 @@ describe("rankingFallasPorLavador", () => {
       items: puntoIds.map((puntoChecklistId, i) => ({
         puntoChecklistId,
         resultado: i === 0 ? ("corregir" as const) : ("excelente" as const),
+        descripcionFalla: i === 0 ? "Retrovisor izquierdo roto" : undefined,
       })),
     });
 
@@ -3710,35 +3799,31 @@ Expected: FAIL — `Cannot find module '@/app/manifest'`
 
 - [ ] **Step 3: Generate placeholder icons**
 
+Since there is no source logo yet, generate two solid-color PNG icons from
+an inline SVG using `sharp` (ships prebuilt binaries for common platforms,
+so it installs without a native toolchain — prefer it over `canvas`, which
+needs Cairo/pango and commonly fails to build on a plain Windows/Node
+setup):
+
 ```bash
 mkdir -p public/icons
-npx sharp-cli -i /dev/null 2>/dev/null || true
-```
-
-Since there is no source logo yet, generate two solid-color PNG icons with
-Node instead of relying on a missing source image:
-
-```bash
+npm install --save-dev sharp
 node -e "
-const { createCanvas } = require('canvas');
+const sharp = require('sharp');
 for (const size of [192, 512]) {
-  const canvas = createCanvas(size, size);
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#1d4ed8';
-  ctx.fillRect(0, 0, size, size);
-  ctx.fillStyle = '#ffffff';
-  ctx.font = \`bold \${size / 4}px sans-serif\`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('CL', size / 2, size / 2);
-  require('fs').writeFileSync(\`public/icons/icon-\${size}.png\`, canvas.toBuffer('image/png'));
+  const svg = \`<svg xmlns='http://www.w3.org/2000/svg' width='\${size}' height='\${size}'>
+    <rect width='100%' height='100%' fill='#1d4ed8'/>
+    <text x='50%' y='50%' font-size='\${Math.floor(size / 4)}' font-family='sans-serif'
+      font-weight='bold' fill='#ffffff' text-anchor='middle' dominant-baseline='middle'>CL</text>
+  </svg>\`;
+  sharp(Buffer.from(svg)).png().toFile(\`public/icons/icon-\${size}.png\`)
+    .catch((err) => { console.error(err); process.exit(1); });
 }
 "
 ```
 
-(Requires `npm install --save-dev canvas` if not already available; replace
-these placeholder icons with the real car-wash logo before production
-launch.)
+Replace these placeholder icons with the real car-wash logo before
+production launch.
 
 - [ ] **Step 4: Implement the manifest route**
 

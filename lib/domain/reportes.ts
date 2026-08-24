@@ -1,0 +1,303 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Producto } from "@/lib/domain/types";
+import { mapRowToCamelCase } from "@/lib/domain/casing";
+
+export interface FiltrosHistorialFallas {
+  vehiculoId?: string;
+  equipoId?: string;
+  desde?: string;
+  hasta?: string;
+}
+
+export interface FallaReporte {
+  id: string;
+  descripcion: string;
+  fecha: string;
+  estado: "abierta" | "resuelta";
+  vehiculoId: string | null;
+  equipoId: string | null;
+}
+
+export async function historialFallas(
+  supabase: SupabaseClient,
+  filtros: FiltrosHistorialFallas
+): Promise<FallaReporte[]> {
+  let query = supabase
+    .from("fallas")
+    .select("id, descripcion, fecha, estado, vehiculo_id, equipo_id")
+    .order("fecha", { ascending: false });
+
+  if (filtros.vehiculoId) query = query.eq("vehiculo_id", filtros.vehiculoId);
+  if (filtros.equipoId) query = query.eq("equipo_id", filtros.equipoId);
+  if (filtros.desde) query = query.gte("fecha", filtros.desde);
+  if (filtros.hasta) query = query.lte("fecha", filtros.hasta);
+
+  const { data, error } = await query;
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((f) => ({
+    id: f.id,
+    descripcion: f.descripcion,
+    fecha: f.fecha,
+    estado: f.estado,
+    vehiculoId: f.vehiculo_id,
+    equipoId: f.equipo_id,
+  }));
+}
+
+export interface RankingLavador {
+  lavadorId: string;
+  total: number;
+}
+
+export async function rankingFallasPorLavador(
+  supabase: SupabaseClient,
+  desde: string | null,
+  hasta: string | null
+): Promise<RankingLavador[]> {
+  let fallasQuery = supabase
+    .from("fallas")
+    .select("chequeo_item_id, fecha")
+    .not("chequeo_item_id", "is", null);
+  if (desde) fallasQuery = fallasQuery.gte("fecha", desde);
+  if (hasta) fallasQuery = fallasQuery.lte("fecha", hasta);
+
+  const { data: fallas, error: fallasError } = await fallasQuery;
+  if (fallasError) throw new Error(fallasError.message);
+  if (!fallas || fallas.length === 0) return [];
+
+  const chequeoItemIds = fallas.map((f) => f.chequeo_item_id as string);
+  const { data: items, error: itemsError } = await supabase
+    .from("chequeo_items")
+    .select("id, chequeo_id")
+    .in("id", chequeoItemIds);
+  if (itemsError) throw new Error(itemsError.message);
+
+  const chequeoIds = [...new Set((items ?? []).map((i) => i.chequeo_id))];
+  const { data: lavadores, error: lavadoresError } = await supabase
+    .from("chequeo_lavadores")
+    .select("chequeo_id, lavador_id")
+    .in("chequeo_id", chequeoIds);
+  if (lavadoresError) throw new Error(lavadoresError.message);
+
+  const chequeoIdPorItem = new Map((items ?? []).map((i) => [i.id, i.chequeo_id]));
+  const lavadoresPorChequeo = new Map<string, string[]>();
+  for (const l of lavadores ?? []) {
+    const lista = lavadoresPorChequeo.get(l.chequeo_id) ?? [];
+    lista.push(l.lavador_id);
+    lavadoresPorChequeo.set(l.chequeo_id, lista);
+  }
+
+  const conteo = new Map<string, number>();
+  for (const falla of fallas) {
+    const chequeoId = chequeoIdPorItem.get(falla.chequeo_item_id as string);
+    if (!chequeoId) continue;
+    for (const usuarioId of lavadoresPorChequeo.get(chequeoId) ?? []) {
+      conteo.set(usuarioId, (conteo.get(usuarioId) ?? 0) + 1);
+    }
+  }
+
+  return Array.from(conteo.entries())
+    .map(([lavadorId, total]) => ({ lavadorId, total }))
+    .sort((a, b) => b.total - a.total);
+}
+
+export async function rankingExcelenciaPorLavador(
+  supabase: SupabaseClient,
+  desde: string | null,
+  hasta: string | null
+): Promise<RankingLavador[]> {
+  let chequeosQuery = supabase.from("chequeos").select("id");
+  if (desde) chequeosQuery = chequeosQuery.gte("fecha_hora", desde);
+  if (hasta) chequeosQuery = chequeosQuery.lte("fecha_hora", hasta);
+
+  const { data: chequeos, error: chequeosError } = await chequeosQuery;
+  if (chequeosError) throw new Error(chequeosError.message);
+  if (!chequeos || chequeos.length === 0) return [];
+
+  const chequeoIds = chequeos.map((c) => c.id as string);
+  const { data: items, error: itemsError } = await supabase
+    .from("chequeo_items")
+    .select("chequeo_id")
+    .eq("resultado", "excelente")
+    .in("chequeo_id", chequeoIds);
+  if (itemsError) throw new Error(itemsError.message);
+  if (!items || items.length === 0) return [];
+
+  const { data: lavadores, error: lavadoresError } = await supabase
+    .from("chequeo_lavadores")
+    .select("chequeo_id, lavador_id")
+    .in("chequeo_id", chequeoIds);
+  if (lavadoresError) throw new Error(lavadoresError.message);
+
+  const lavadoresPorChequeo = new Map<string, string[]>();
+  for (const l of lavadores ?? []) {
+    const lista = lavadoresPorChequeo.get(l.chequeo_id) ?? [];
+    lista.push(l.lavador_id);
+    lavadoresPorChequeo.set(l.chequeo_id, lista);
+  }
+
+  const conteo = new Map<string, number>();
+  for (const item of items) {
+    for (const lavadorId of lavadoresPorChequeo.get(item.chequeo_id as string) ?? []) {
+      conteo.set(lavadorId, (conteo.get(lavadorId) ?? 0) + 1);
+    }
+  }
+
+  return Array.from(conteo.entries())
+    .map(([lavadorId, total]) => ({ lavadorId, total }))
+    .sort((a, b) => b.total - a.total);
+}
+
+interface FilaFallaConPunto {
+  chequeo_items: {
+    punto_checklist_id: string;
+    puntos_checklist: { nombre: string } | null;
+  } | null;
+}
+
+export async function fallasPorPuntoChecklist(
+  supabase: SupabaseClient
+): Promise<{ punto: string; total: number }[]> {
+  const { data, error } = await supabase
+    .from("fallas")
+    .select("chequeo_items(punto_checklist_id, puntos_checklist(nombre))")
+    .not("chequeo_item_id", "is", null);
+  if (error) throw new Error(error.message);
+
+  const conteo = new Map<string, number>();
+  for (const fila of (data ?? []) as unknown as FilaFallaConPunto[]) {
+    const nombre = fila.chequeo_items?.puntos_checklist?.nombre;
+    if (!nombre) continue;
+    conteo.set(nombre, (conteo.get(nombre) ?? 0) + 1);
+  }
+  return Array.from(conteo.entries())
+    .map(([punto, total]) => ({ punto, total }))
+    .sort((a, b) => b.total - a.total);
+}
+
+export interface TotalProducto {
+  productoId: string;
+  nombre: string;
+  unidadMedida: string;
+  total: number;
+}
+
+export async function totalesProductosUsados(
+  supabase: SupabaseClient,
+  desde: string,
+  hasta: string
+): Promise<TotalProducto[]> {
+  const { data: chequeosEnVentana, error: chequeosError } = await supabase
+    .from("chequeos")
+    .select("id")
+    .gte("fecha_hora", desde)
+    .lte("fecha_hora", hasta);
+  if (chequeosError) throw new Error(chequeosError.message);
+  if (!chequeosEnVentana || chequeosEnVentana.length === 0) return [];
+
+  const chequeoIds = chequeosEnVentana.map((c) => c.id as string);
+  const { data: usos, error: usosError } = await supabase
+    .from("uso_productos")
+    .select("producto_id, cantidad")
+    .in("chequeo_id", chequeoIds);
+  if (usosError) throw new Error(usosError.message);
+  if (!usos || usos.length === 0) return [];
+
+  const cantidadPorProducto = new Map<string, number>();
+  for (const uso of usos) {
+    const actual = cantidadPorProducto.get(uso.producto_id as string) ?? 0;
+    cantidadPorProducto.set(uso.producto_id as string, actual + (uso.cantidad as number));
+  }
+
+  const productoIds = [...cantidadPorProducto.keys()];
+  const { data: productos, error: productosError } = await supabase
+    .from("productos")
+    .select("id, nombre, unidad_medida")
+    .in("id", productoIds);
+  if (productosError) throw new Error(productosError.message);
+
+  return (productos ?? [])
+    .map((p) => ({
+      productoId: p.id as string,
+      nombre: p.nombre as string,
+      unidadMedida: p.unidad_medida as string,
+      total: cantidadPorProducto.get(p.id as string) ?? 0,
+    }))
+    .sort((a, b) => b.total - a.total);
+}
+
+export interface HistorialChequeo {
+  id: string;
+  fecha: string;
+  vehiculo: { placa: string; marcaModelo: string };
+  tipoServicio: string;
+  encargadoNombre: string;
+  lavadoresNombres: string[];
+  productos: { nombre: string; cantidad: number; unidadMedida: string }[];
+}
+
+interface FilaHistorialChequeo {
+  id: string;
+  fecha_hora: string;
+  tipo_servicio: string;
+  vehiculos: { placa: string; marca_modelo: string } | null;
+  encargados: { nombre: string } | null;
+  chequeo_lavadores: { lavadores: { nombre: string } | null }[];
+  uso_productos: {
+    cantidad: number;
+    productos: { nombre: string; unidad_medida: string } | null;
+  }[];
+}
+
+export async function historialChequeos(
+  supabase: SupabaseClient,
+  desde: string,
+  hasta: string
+): Promise<HistorialChequeo[]> {
+  const { data, error } = await supabase
+    .from("chequeos")
+    .select(
+      `id, fecha_hora, tipo_servicio,
+       vehiculos(placa, marca_modelo),
+       encargados(nombre),
+       chequeo_lavadores(lavadores(nombre)),
+       uso_productos(cantidad, productos(nombre, unidad_medida))`
+    )
+    .gte("fecha_hora", desde)
+    .lte("fecha_hora", hasta)
+    .order("fecha_hora", { ascending: false });
+  if (error) throw new Error(error.message);
+
+  return ((data ?? []) as unknown as FilaHistorialChequeo[]).map((fila) => ({
+    id: fila.id,
+    fecha: fila.fecha_hora,
+    vehiculo: {
+      placa: fila.vehiculos?.placa ?? "",
+      marcaModelo: fila.vehiculos?.marca_modelo ?? "",
+    },
+    tipoServicio: fila.tipo_servicio,
+    encargadoNombre: fila.encargados?.nombre ?? "",
+    lavadoresNombres: fila.chequeo_lavadores
+      .map((cl) => cl.lavadores?.nombre)
+      .filter((n): n is string => Boolean(n)),
+    productos: fila.uso_productos
+      .filter((up) => up.productos)
+      .map((up) => ({
+        nombre: up.productos!.nombre,
+        cantidad: up.cantidad,
+        unidadMedida: up.productos!.unidad_medida,
+      })),
+  }));
+}
+
+export async function productosBajoStockMinimo(supabase: SupabaseClient): Promise<Producto[]> {
+  // PostgREST's .filter()/.lte() compare a column against a scalar literal,
+  // not another column, so a column-vs-column comparison (stock_actual <=
+  // stock_minimo) cannot be expressed as a query-string filter here. Fetch
+  // active products and compare the two mapped fields in JS instead.
+  const { data, error } = await supabase.from("productos").select("*").eq("activo", true);
+  if (error) throw new Error(error.message);
+  return (data ?? [])
+    .map((row) => mapRowToCamelCase<Producto>(row))
+    .filter((p) => p.stockActual <= p.stockMinimo);
+}

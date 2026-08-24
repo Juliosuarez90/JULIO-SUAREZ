@@ -1,0 +1,18 @@
+-- 0011_perfiles_master.sql granted only `select` on `perfiles` to
+-- `service_role` (`grant select on perfiles to authenticated, service_role;`).
+-- But the documented operational workflow for marking an account master
+-- (docs/superpowers/marcar-master.md) and Task 9's own "mark the local dev
+-- account as master" script both write `perfiles.es_master` through a
+-- `service_role`-keyed `supabase-js` client via PostgREST — which needs an
+-- `update` grant, not just `select`. Without it, Postgres denies the write
+-- at the grant level (42501 "permission denied for table perfiles") before
+-- RLS is even consulted, exactly like the `authenticated` role's denial
+-- documented in tests/integration/perfiles.test.ts, but here for the
+-- server-only key that is supposed to be able to perform this write.
+--
+-- This does not weaken the "no authenticated self-promotion" guarantee:
+-- `authenticated` still only has `select` (no policy or grant permits it to
+-- write `perfiles` at all), and `service_role` already bypasses RLS by
+-- design — this migration only adds the missing grant so that intended,
+-- already-documented, server-only writes stop being rejected.
+grant update on perfiles to service_role;
