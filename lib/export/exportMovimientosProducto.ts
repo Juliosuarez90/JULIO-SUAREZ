@@ -3,7 +3,7 @@ import type { MovimientoProducto } from "@/lib/domain/reportes";
 
 function toRow(m: MovimientoProducto) {
   return {
-    Fecha: new Date(m.fecha).toLocaleDateString("es-VE"),
+    Fecha: new Date(m.fecha).toLocaleDateString("es-VE", { timeZone: "America/Caracas" }),
     Producto: m.productoNombre,
     Tipo: m.tipo === "entrada" ? "Entrada" : "Salida",
     Cantidad: m.cantidad,

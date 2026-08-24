@@ -147,7 +147,8 @@ export default async function ReportesPage({
 
       <p className="text-sm text-gray-600">
         La mayoría de las secciones de abajo muestran los últimos {DIAS_VENTANA_REPORTE}{" "}
-        días; &ldquo;Totales de productos usados&rdquo; usa el periodo elegido arriba.
+        días; &ldquo;Totales de productos usados&rdquo; y &ldquo;Movimientos de
+        productos&rdquo; usan el periodo elegido arriba.
       </p>
 
       <section>
