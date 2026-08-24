@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { createClient } from "@supabase/supabase-js";
-import { crearChequeo } from "@/lib/domain/chequeos";
+import { iniciarChequeo, completarChecklistChequeo } from "@/lib/domain/chequeos";
 import {
   rankingFallasPorLavador,
   productosBajoStockMinimo,
@@ -111,19 +111,25 @@ afterAll(async () => {
 
 describe("rankingFallasPorLavador", () => {
   it("counts one failure per lavador when they worked together on the same chequeo", async () => {
-    const chequeoId = await crearChequeo(supabase, {
+    const chequeoId = await iniciarChequeo(supabase, {
       vehiculoId,
       tipoServicio: "Lavado completo",
       registradoPor: registradorId,
       lavadores: [lavadorA, lavadorB],
       encargadoId,
-      items: puntoIds.map((puntoChecklistId, i) => ({
+    });
+    createdChequeoIds.push(chequeoId);
+
+    await completarChecklistChequeo(
+      supabase,
+      chequeoId,
+      registradorId,
+      puntoIds.map((puntoChecklistId, i) => ({
         puntoChecklistId,
         resultado: i === 0 ? ("corregir" as const) : ("excelente" as const),
         descripcionFalla: i === 0 ? "Retrovisor izquierdo roto" : undefined,
-      })),
-    });
-    createdChequeoIds.push(chequeoId);
+      }))
+    );
 
     const ranking = await rankingFallasPorLavador(supabase, null, null);
 
@@ -162,19 +168,25 @@ describe("rankingFallasPorLavador with several corregir items on one chequeo", (
     // intended reading of "one failure per lavador per corregir item"; the
     // test exists to pin the behaviour down, since it was previously untested
     // and the spec was ambiguous about it.
-    const chequeoId = await crearChequeo(supabase, {
+    const chequeoId = await iniciarChequeo(supabase, {
       vehiculoId,
       tipoServicio: "Lavado completo",
       registradoPor: registradorId,
       lavadores: [lavadorC, lavadorD],
       encargadoId,
-      items: puntoIds.map((puntoChecklistId, i) => ({
+    });
+    createdChequeoIds.push(chequeoId);
+
+    await completarChecklistChequeo(
+      supabase,
+      chequeoId,
+      registradorId,
+      puntoIds.map((puntoChecklistId, i) => ({
         puntoChecklistId,
         resultado: i < 2 ? ("corregir" as const) : ("excelente" as const),
         descripcionFalla: i < 2 ? `Falla registrada en el punto ${i + 1}` : undefined,
-      })),
-    });
-    createdChequeoIds.push(chequeoId);
+      }))
+    );
 
     const ranking = await rankingFallasPorLavador(supabase, null, null);
 
@@ -360,19 +372,25 @@ describe("rankingExcelenciaPorLavador", () => {
   });
 
   it("cuenta un excelente por cada lavador del chequeo, sumando entre varios puntos", async () => {
-    const chequeoId = await crearChequeo(supabase, {
+    const chequeoId = await iniciarChequeo(supabase, {
       vehiculoId,
       tipoServicio: "Lavado completo",
       registradoPor: registradorId2,
       lavadores: [lavadorE, lavadorF],
       encargadoId,
-      items: puntoIds.map((puntoChecklistId, i) => ({
+    });
+    createdIds.push(chequeoId);
+
+    await completarChecklistChequeo(
+      supabase,
+      chequeoId,
+      registradorId2,
+      puntoIds.map((puntoChecklistId, i) => ({
         puntoChecklistId,
         resultado: i < 3 ? ("excelente" as const) : ("corregir" as const),
         descripcionFalla: i < 3 ? undefined : `Falla en punto ${i + 1}`,
-      })),
-    });
-    createdIds.push(chequeoId);
+      }))
+    );
 
     const ranking = await rankingExcelenciaPorLavador(supabase, null, null);
 
@@ -433,17 +451,23 @@ describe("historialChequeos", () => {
       .single();
     productoHist = producto!.id;
 
-    chequeoHistId = await crearChequeo(supabase, {
+    chequeoHistId = await iniciarChequeo(supabase, {
       vehiculoId: vehiculoHist,
       tipoServicio: "Lavado premium",
       registradoPor: registradorHist,
       lavadores: [lavadorHist1, lavadorHist2],
       encargadoId: encargadoHist,
-      items: puntoIds.map((puntoChecklistId) => ({
+    });
+
+    await completarChecklistChequeo(
+      supabase,
+      chequeoHistId,
+      registradorHist,
+      puntoIds.map((puntoChecklistId) => ({
         puntoChecklistId,
         resultado: "excelente" as const,
-      })),
-    });
+      }))
+    );
 
     await registrarUsoProducto(supabase, chequeoHistId, productoHist, 15);
   });

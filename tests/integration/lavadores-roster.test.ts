@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { createClient } from "@supabase/supabase-js";
-import { crearChequeo } from "@/lib/domain/chequeos";
+import { iniciarChequeo } from "@/lib/domain/chequeos";
 
 const supabase = createClient(
   process.env.SUPABASE_TEST_URL!,
@@ -80,16 +80,12 @@ describe("lavadores roster", () => {
   });
 
   it("crear_chequeo vincula chequeo_lavadores.lavador_id a la tabla lavadores, no a auth.users", async () => {
-    const chequeoId = await crearChequeo(supabase, {
+    const chequeoId = await iniciarChequeo(supabase, {
       vehiculoId,
       tipoServicio: "Lavado completo",
       registradoPor: registradorId,
       lavadores: [lavadorId],
       encargadoId,
-      items: puntoIds.map((puntoChecklistId) => ({
-        puntoChecklistId,
-        resultado: "excelente" as const,
-      })),
     });
     createdChequeoIds.push(chequeoId);
 

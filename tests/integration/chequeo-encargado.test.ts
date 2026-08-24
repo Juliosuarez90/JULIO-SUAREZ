@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { createClient } from "@supabase/supabase-js";
-import { crearChequeo } from "@/lib/domain/chequeos";
+import { iniciarChequeo } from "@/lib/domain/chequeos";
 
 const supabase = createClient(
   process.env.SUPABASE_TEST_URL!,
@@ -62,16 +62,12 @@ afterAll(async () => {
 
 describe("chequeos.encargado_id", () => {
   it("crear_chequeo guarda el encargado_id indicado", async () => {
-    const chequeoId = await crearChequeo(supabase, {
+    const chequeoId = await iniciarChequeo(supabase, {
       vehiculoId,
       tipoServicio: "Lavado completo",
       registradoPor: registradorId,
       lavadores: [lavadorId],
       encargadoId,
-      items: puntoIds.map((puntoChecklistId) => ({
-        puntoChecklistId,
-        resultado: "excelente" as const,
-      })),
     });
     createdChequeoIds.push(chequeoId);
 
@@ -87,16 +83,12 @@ describe("chequeos.encargado_id", () => {
 
   it("rechaza un chequeo sin encargado antes de llamar a la base de datos", async () => {
     await expect(
-      crearChequeo(supabase, {
+      iniciarChequeo(supabase, {
         vehiculoId,
         tipoServicio: "Lavado completo",
         registradoPor: registradorId,
         lavadores: [lavadorId],
         encargadoId: "",
-        items: puntoIds.map((puntoChecklistId) => ({
-          puntoChecklistId,
-          resultado: "excelente" as const,
-        })),
       })
     ).rejects.toThrow(/encargado/i);
   });
