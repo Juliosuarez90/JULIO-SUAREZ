@@ -251,3 +251,46 @@ describe("completar_checklist_chequeo RPC via the authenticated Data API path", 
     expect(error!.message).toContain("Este chequeo ya tiene el checklist completado");
   });
 });
+
+describe("iniciar_chequeo / completar_checklist_chequeo RPCs reject anonymous callers", () => {
+  it("rejects iniciar_chequeo called with only the anon key (no session)", async () => {
+    const plainAnonClient = createClient(url, anonKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+
+    const { data, error } = await plainAnonClient.rpc("iniciar_chequeo", {
+      p_vehiculo_id: testVehiculoId,
+      p_tipo_servicio: "completo",
+      p_registrado_por: testUserId,
+      p_lavadores: [testLavadorId],
+      p_encargado_id: testEncargadoId,
+    });
+
+    expect(data).toBeNull();
+    expect(error).not.toBeNull();
+    expect(error!.message).toMatch(/permission denied/i);
+  });
+
+  it("rejects completar_checklist_chequeo called with only the anon key (no session)", async () => {
+    const chequeoId = await iniciarChequeoRpc();
+
+    const plainAnonClient = createClient(url, anonKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+
+    const { data, error } = await plainAnonClient.rpc("completar_checklist_chequeo", {
+      p_chequeo_id: chequeoId,
+      p_registrado_por: testUserId,
+      p_items: [
+        {
+          punto_checklist_id: testPuntoId,
+          resultado: "excelente",
+        },
+      ],
+    });
+
+    expect(data).toBeNull();
+    expect(error).not.toBeNull();
+    expect(error!.message).toMatch(/permission denied/i);
+  });
+});

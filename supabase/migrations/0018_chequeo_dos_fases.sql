@@ -93,3 +93,18 @@ $$;
 grant execute on function completar_checklist_chequeo(uuid, uuid, jsonb) to authenticated, service_role;
 
 revoke execute on function crear_chequeo(uuid, text, uuid, uuid[], jsonb, uuid, text) from authenticated;
+
+-- Postgres grants EXECUTE to PUBLIC by default on every new function
+-- unless explicitly revoked (see 0016_revoke_public_execute.sql), and
+-- `anon` inherits from PUBLIC locally. Separately, Supabase Cloud
+-- auto-grants EXECUTE on every new public function directly to
+-- anon/authenticated/service_role at the schema level, regardless of what
+-- this migration's own `grant execute ... to` statements above say (see
+-- 0017_revoke_anon_execute.sql for the full investigation). Both revokes
+-- are needed — PUBLIC to close the gap locally, `anon` directly to close
+-- it on Cloud — otherwise an unauthenticated caller with only the anon
+-- key could call these security definer RPCs directly, bypassing RLS.
+revoke execute on function iniciar_chequeo(uuid, text, uuid, uuid[], uuid, text) from public;
+revoke execute on function completar_checklist_chequeo(uuid, uuid, jsonb) from public;
+revoke execute on function iniciar_chequeo(uuid, text, uuid, uuid[], uuid, text) from anon;
+revoke execute on function completar_checklist_chequeo(uuid, uuid, jsonb) from anon;
