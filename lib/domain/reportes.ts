@@ -316,6 +316,14 @@ interface FilaMovimiento {
   productos: { nombre: string; unidad_medida: string } | null;
 }
 
+// PostgREST caps every response at max_rows (1000, see supabase/config.toml,
+// also the Supabase Cloud default). Each query below orders by the most
+// recent rows first and caps at that same limit explicitly, so that IF a
+// period ever has more than 1000 entradas or usos, the truncation is at
+// least deterministic (most recent rows kept) instead of an arbitrary
+// unordered subset. This is a known limitation for very high-volume periods,
+// not a bug to silently work around further — this app's scale is a single
+// car wash business.
 export async function movimientosProducto(
   supabase: SupabaseClient,
   desde: string,
@@ -325,14 +333,24 @@ export async function movimientosProducto(
     .from("entradas_productos")
     .select("fecha, cantidad, productos(nombre, unidad_medida)")
     .gte("fecha", desde)
-    .lte("fecha", hasta);
+    .lte("fecha", hasta)
+    .order("fecha", { ascending: false })
+    .limit(1000);
   if (entradasError) throw new Error(entradasError.message);
 
+  // Filtered by the parent chequeo's fecha_hora (not uso_productos.created_at)
+  // for consistency with totalesProductosUsados above, which uses the same
+  // join. A chequeo can now start well before its products are registered
+  // (two-phase chequeo flow), so these two columns can disagree near a
+  // period boundary — keeping both reports on fecha_hora keeps their totals
+  // for the same period in agreement.
   const { data: usos, error: usosError } = await supabase
     .from("uso_productos")
-    .select("created_at, cantidad, productos(nombre, unidad_medida)")
-    .gte("created_at", desde)
-    .lte("created_at", hasta);
+    .select("cantidad, chequeos!inner(fecha_hora), productos(nombre, unidad_medida)")
+    .gte("chequeos.fecha_hora", desde)
+    .lte("chequeos.fecha_hora", hasta)
+    .order("created_at", { ascending: false })
+    .limit(1000);
   if (usosError) throw new Error(usosError.message);
 
   const filasEntrada = ((entradas ?? []) as unknown as FilaMovimiento[]).map((f) => ({
@@ -345,12 +363,12 @@ export async function movimientosProducto(
 
   const filasUso = (
     (usos ?? []) as unknown as {
-      created_at: string;
       cantidad: number;
+      chequeos: { fecha_hora: string } | null;
       productos: { nombre: string; unidad_medida: string } | null;
     }[]
   ).map((f) => ({
-    fecha: f.created_at,
+    fecha: f.chequeos?.fecha_hora ?? "",
     productoNombre: f.productos?.nombre ?? "—",
     unidadMedida: f.productos?.unidad_medida ?? "",
     tipo: "salida" as const,
