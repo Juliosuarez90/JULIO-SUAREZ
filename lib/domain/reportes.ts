@@ -301,3 +301,63 @@ export async function productosBajoStockMinimo(supabase: SupabaseClient): Promis
     .map((row) => mapRowToCamelCase<Producto>(row))
     .filter((p) => p.stockActual <= p.stockMinimo);
 }
+
+export interface MovimientoProducto {
+  fecha: string;
+  productoNombre: string;
+  unidadMedida: string;
+  tipo: "entrada" | "salida";
+  cantidad: number;
+}
+
+interface FilaMovimiento {
+  fecha: string;
+  cantidad: number;
+  productos: { nombre: string; unidad_medida: string } | null;
+}
+
+export async function movimientosProducto(
+  supabase: SupabaseClient,
+  desde: string,
+  hasta: string
+): Promise<MovimientoProducto[]> {
+  const { data: entradas, error: entradasError } = await supabase
+    .from("entradas_productos")
+    .select("fecha, cantidad, productos(nombre, unidad_medida)")
+    .gte("fecha", desde)
+    .lte("fecha", hasta);
+  if (entradasError) throw new Error(entradasError.message);
+
+  const { data: usos, error: usosError } = await supabase
+    .from("uso_productos")
+    .select("created_at, cantidad, productos(nombre, unidad_medida)")
+    .gte("created_at", desde)
+    .lte("created_at", hasta);
+  if (usosError) throw new Error(usosError.message);
+
+  const filasEntrada = ((entradas ?? []) as unknown as FilaMovimiento[]).map((f) => ({
+    fecha: f.fecha,
+    productoNombre: f.productos?.nombre ?? "—",
+    unidadMedida: f.productos?.unidad_medida ?? "",
+    tipo: "entrada" as const,
+    cantidad: f.cantidad,
+  }));
+
+  const filasUso = (
+    (usos ?? []) as unknown as {
+      created_at: string;
+      cantidad: number;
+      productos: { nombre: string; unidad_medida: string } | null;
+    }[]
+  ).map((f) => ({
+    fecha: f.created_at,
+    productoNombre: f.productos?.nombre ?? "—",
+    unidadMedida: f.productos?.unidad_medida ?? "",
+    tipo: "salida" as const,
+    cantidad: f.cantidad,
+  }));
+
+  return [...filasEntrada, ...filasUso].sort(
+    (a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime()
+  );
+}
