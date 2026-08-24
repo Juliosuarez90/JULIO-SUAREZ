@@ -830,6 +830,7 @@ git commit -m "feat: split crearChequeo into iniciarChequeo and completarCheckli
 **Files:**
 - Modify: `tests/integration/chequeo-encargado.test.ts`
 - Modify: `tests/integration/reportes.test.ts`
+- Modify: `tests/integration/lavadores-roster.test.ts`
 
 **Interfaces:**
 - Consumes: `iniciarChequeo`, `completarChecklistChequeo` from Task 2.
@@ -1031,16 +1032,49 @@ With:
     );
 ```
 
-- [ ] **Step 7: Run the full integration suite for this file**
+- [ ] **Step 7: Update `tests/integration/lavadores-roster.test.ts`**
 
-Run: `npx dotenv -e .env.test.local -- npx vitest run tests/integration/chequeo-encargado.test.ts tests/integration/reportes.test.ts`
+Change the import (currently line 3):
+
+```typescript
+import { iniciarChequeo } from "@/lib/domain/chequeos";
+```
+
+Replace the second test (currently lines 82-103) — this test only checks
+`chequeo_lavadores.lavador_id`, it never touches the checklist, so it needs
+no `completarChecklistChequeo` call:
+
+```typescript
+  it("crear_chequeo vincula chequeo_lavadores.lavador_id a la tabla lavadores, no a auth.users", async () => {
+    const chequeoId = await iniciarChequeo(supabase, {
+      vehiculoId,
+      tipoServicio: "Lavado completo",
+      registradoPor: registradorId,
+      lavadores: [lavadorId],
+      encargadoId,
+    });
+    createdChequeoIds.push(chequeoId);
+
+    const { data, error } = await supabase
+      .from("chequeo_lavadores")
+      .select("lavador_id")
+      .eq("chequeo_id", chequeoId);
+
+    expect(error).toBeNull();
+    expect(data).toEqual([{ lavador_id: lavadorId }]);
+  });
+```
+
+- [ ] **Step 8: Run the full integration suite for this task's files**
+
+Run: `npx dotenv -e .env.test.local -- npx vitest run tests/integration/chequeo-encargado.test.ts tests/integration/reportes.test.ts tests/integration/lavadores-roster.test.ts`
 Expected: all tests pass.
 
-- [ ] **Step 8: Commit**
+- [ ] **Step 9: Commit**
 
 ```bash
-git add tests/integration/chequeo-encargado.test.ts tests/integration/reportes.test.ts
-git commit -m "test: migrate chequeo-encargado and reportes fixtures off crearChequeo"
+git add tests/integration/chequeo-encargado.test.ts tests/integration/reportes.test.ts tests/integration/lavadores-roster.test.ts
+git commit -m "test: migrate chequeo-encargado, reportes, and lavadores-roster fixtures off crearChequeo"
 ```
 
 ---
