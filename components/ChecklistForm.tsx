@@ -5,7 +5,7 @@ import type { ChequeoItemInput, PuntoChecklist, ResultadoChecklist } from "@/lib
 
 interface ChecklistFormProps {
   puntos: PuntoChecklist[];
-  onSubmit: (items: ChequeoItemInput[], notasPertenencias?: string) => void;
+  onSubmit: (items: ChequeoItemInput[]) => void;
   disabled?: boolean;
 }
 
@@ -14,7 +14,6 @@ export function ChecklistForm({ puntos, onSubmit, disabled = false }: ChecklistF
     Object.fromEntries(puntos.map((p) => [p.id, "excelente" as const]))
   );
   const [descripcionesFalla, setDescripcionesFalla] = useState<Record<string, string>>({});
-  const [notasPertenencias, setNotasPertenencias] = useState("");
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -23,7 +22,7 @@ export function ChecklistForm({ puntos, onSubmit, disabled = false }: ChecklistF
       resultado: resultados[p.id],
       descripcionFalla: descripcionesFalla[p.id] || undefined,
     }));
-    onSubmit(items, notasPertenencias || undefined);
+    onSubmit(items);
   }
 
   return (
@@ -67,15 +66,6 @@ export function ChecklistForm({ puntos, onSubmit, disabled = false }: ChecklistF
           )}
         </fieldset>
       ))}
-      <div>
-        <label htmlFor="notas-pertenencias">Pertenencias encontradas</label>
-        <textarea
-          id="notas-pertenencias"
-          value={notasPertenencias}
-          onChange={(e) => setNotasPertenencias(e.target.value)}
-          className="mt-1 w-full rounded border p-1"
-        />
-      </div>
       <button
         type="submit"
         disabled={disabled}

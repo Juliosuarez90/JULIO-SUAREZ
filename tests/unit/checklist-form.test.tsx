@@ -18,45 +18,24 @@ describe("ChecklistForm", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: /guardar chequeo/i }));
 
-    expect(onSubmit).toHaveBeenCalledWith(
-      [
-        {
-          puntoChecklistId: "p1",
-          resultado: "excelente",
-          descripcionFalla: undefined,
-        },
-        {
-          puntoChecklistId: "p2",
-          resultado: "corregir",
-          descripcionFalla: "Vidrio trasero rayado",
-        },
-      ],
-      undefined
-    );
+    expect(onSubmit).toHaveBeenCalledWith([
+      {
+        puntoChecklistId: "p1",
+        resultado: "excelente",
+        descripcionFalla: undefined,
+      },
+      {
+        puntoChecklistId: "p2",
+        resultado: "corregir",
+        descripcionFalla: "Vidrio trasero rayado",
+      },
+    ]);
   });
 
-  it("no muestra una casilla de pertenencias por cada punto, solo una al final del formulario", () => {
+  it("no muestra ningún campo de pertenencias — eso vive en la pantalla de iniciar chequeo", () => {
     const onSubmit = vi.fn();
     render(<ChecklistForm puntos={puntos} onSubmit={onSubmit} />);
 
-    expect(screen.queryAllByLabelText(/pertenencias/i)).toHaveLength(1);
-  });
-
-  it("envía una sola nota de pertenencias para todo el chequeo", () => {
-    const onSubmit = vi.fn();
-    render(<ChecklistForm puntos={puntos} onSubmit={onSubmit} />);
-
-    fireEvent.change(screen.getByLabelText(/pertenencias encontradas/i), {
-      target: { value: "Un cargador de celular en la puerta" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: /guardar chequeo/i }));
-
-    expect(onSubmit).toHaveBeenCalledWith(
-      [
-        { puntoChecklistId: "p1", resultado: "excelente", descripcionFalla: undefined },
-        { puntoChecklistId: "p2", resultado: "excelente", descripcionFalla: undefined },
-      ],
-      "Un cargador de celular en la puerta"
-    );
+    expect(screen.queryAllByLabelText(/pertenencias/i)).toHaveLength(0);
   });
 });
