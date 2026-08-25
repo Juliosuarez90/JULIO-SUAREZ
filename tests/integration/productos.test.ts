@@ -74,7 +74,7 @@ afterAll(async () => {
 
 describe("registrarUsoProducto", () => {
   it("decrements stock and records the usage row", async () => {
-    await registrarUsoProducto(supabase, chequeoId, productoId, 5);
+    await registrarUsoProducto(supabase, chequeoId, productoId, 5, usuarioId);
 
     const { data } = await supabase.from("productos").select("stock_actual").eq("id", productoId).single();
     expect(data?.stock_actual).toBe(95);
@@ -82,7 +82,7 @@ describe("registrarUsoProducto", () => {
 
   it("keeps stock consistent under 10 concurrent uses of 1 unit each", async () => {
     await Promise.all(
-      Array.from({ length: 10 }, () => registrarUsoProducto(supabase, chequeoId, productoId, 1))
+      Array.from({ length: 10 }, () => registrarUsoProducto(supabase, chequeoId, productoId, 1, usuarioId))
     );
 
     const { data } = await supabase.from("productos").select("stock_actual").eq("id", productoId).single();

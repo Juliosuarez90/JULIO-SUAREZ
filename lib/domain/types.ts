@@ -68,6 +68,10 @@ export interface IniciarChequeoInput {
 export interface FallaInput {
   descripcion: string;
   chequeoItemId: string | null;
+  // Direct link to the service, independent of the checklist: a falla
+  // spotted a day or three later attaches here so it still counts for the
+  // lavadores of that chequeo. See 0021_fallas_chequeo_id.sql.
+  chequeoId: string | null;
   vehiculoId: string | null;
   equipoId: string | null;
   productoId: string | null;

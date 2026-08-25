@@ -6,6 +6,7 @@ describe("fallaSchema", () => {
     const result = fallaSchema.safeParse({
       descripcion: "",
       chequeoItemId: null,
+      chequeoId: null,
       vehiculoId: "veh-1",
       equipoId: null,
       productoId: null,
@@ -17,6 +18,7 @@ describe("fallaSchema", () => {
     const result = fallaSchema.safeParse({
       descripcion: "Rayón profundo en la puerta izquierda",
       chequeoItemId: "item-1",
+      chequeoId: null,
       vehiculoId: "veh-1",
       equipoId: null,
       productoId: null,

@@ -23,6 +23,7 @@ export const fallaSchema = z.object({
   // (not the raw input) for the trim to actually reach the database.
   descripcion: z.string().trim().min(1, "La descripción de la falla es obligatoria"),
   chequeoItemId: z.string().nullable(),
+  chequeoId: z.string().nullable(),
   vehiculoId: z.string().nullable(),
   equipoId: z.string().nullable(),
   productoId: z.string().nullable(),
@@ -58,4 +59,8 @@ export const completarChecklistSchema = z.object({
         }
       });
     }),
+});
+
+export const editarFallaSchema = z.object({
+  descripcion: z.string().trim().min(1, "La descripción de la falla es obligatoria"),
 });

@@ -4,7 +4,8 @@ export async function registrarUsoProducto(
   supabase: SupabaseClient,
   chequeoId: string,
   productoId: string,
-  cantidad: number
+  cantidad: number,
+  registradoPor: string
 ): Promise<void> {
   if (cantidad <= 0) {
     throw new Error("La cantidad debe ser mayor a cero");
@@ -13,6 +14,7 @@ export async function registrarUsoProducto(
     p_chequeo_id: chequeoId,
     p_producto_id: productoId,
     p_cantidad: cantidad,
+    p_registrado_por: registradoPor,
   });
   if (error) throw new Error(error.message);
 }

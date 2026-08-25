@@ -14,6 +14,7 @@ const supabase = createClient(
 
 let vehiculoId: string;
 let usuarioId: string;
+let usuarioEmail: string;
 let lavadorId: string;
 let encargadoId: string;
 let productoId: string;
@@ -28,8 +29,9 @@ beforeAll(async () => {
     .single();
   vehiculoId = vehiculo!.id;
 
+  usuarioEmail = `pendientes-${Date.now()}@lavado.test`;
   const { data: usuario } = await supabase.auth.admin.createUser({
-    email: `pendientes-${Date.now()}@lavado.test`,
+    email: usuarioEmail,
     password: "clave-segura-123",
     email_confirm: true,
   });
@@ -165,8 +167,8 @@ describe("listarUsosProductoDeChequeo", () => {
     });
     createdChequeoIds.push(chequeoId);
 
-    await registrarUsoProducto(supabase, chequeoId, productoId, 5);
-    await registrarUsoProducto(supabase, chequeoId, productoId, 3);
+    await registrarUsoProducto(supabase, chequeoId, productoId, 5, usuarioId);
+    await registrarUsoProducto(supabase, chequeoId, productoId, 3, usuarioId);
 
     const usos = await listarUsosProductoDeChequeo(supabase, chequeoId);
 
@@ -174,6 +176,9 @@ describe("listarUsosProductoDeChequeo", () => {
     expect(usos[0].cantidad).toBe(5);
     expect(usos[1].cantidad).toBe(3);
     expect(usos[0].unidadMedida).toBe("ml");
+    // registrado_por travels through the perfiles embed, so a real email
+    // (not the @optimo.local synthetic one) comes back verbatim.
+    expect(usos[0].registradoPorNombre).toBe(usuarioEmail);
   });
 
   it("returns an empty array when nothing has been registered", async () => {
