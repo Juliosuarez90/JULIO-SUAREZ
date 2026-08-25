@@ -47,3 +47,62 @@ export async function completarChecklistChequeo(
 
   if (error) throw new Error(error.message);
 }
+
+export interface ChequeoDetalle {
+  id: string;
+  fechaHora: string;
+  tipoServicio: string;
+  vehiculoId: string;
+  placa: string;
+  marcaModelo: string;
+  encargadoNombre: string;
+  lavadoresNombres: string[];
+  notasPertenencias: string | null;
+  checklistCompletado: boolean;
+}
+
+interface FilaChequeoDetalle {
+  id: string;
+  fecha_hora: string;
+  tipo_servicio: string;
+  notas_pertenencias: string | null;
+  vehiculo_id: string;
+  vehiculos: { placa: string; marca_modelo: string } | null;
+  encargados: { nombre: string } | null;
+  chequeo_lavadores: { lavadores: { nombre: string } | null }[];
+  chequeo_items: { id: string }[];
+}
+
+export async function obtenerChequeo(
+  supabase: SupabaseClient,
+  chequeoId: string
+): Promise<ChequeoDetalle> {
+  const { data, error } = await supabase
+    .from("chequeos")
+    .select(
+      `id, fecha_hora, tipo_servicio, notas_pertenencias, vehiculo_id,
+       vehiculos(placa, marca_modelo),
+       encargados(nombre),
+       chequeo_lavadores(lavadores(nombre)),
+       chequeo_items(id)`
+    )
+    .eq("id", chequeoId)
+    .single();
+  if (error) throw new Error(error.message);
+
+  const fila = data as unknown as FilaChequeoDetalle;
+  return {
+    id: fila.id,
+    fechaHora: fila.fecha_hora,
+    tipoServicio: fila.tipo_servicio,
+    vehiculoId: fila.vehiculo_id,
+    placa: fila.vehiculos?.placa ?? "—",
+    marcaModelo: fila.vehiculos?.marca_modelo ?? "—",
+    encargadoNombre: fila.encargados?.nombre ?? "—",
+    lavadoresNombres: fila.chequeo_lavadores
+      .map((cl) => cl.lavadores?.nombre)
+      .filter((n): n is string => Boolean(n)),
+    notasPertenencias: fila.notas_pertenencias,
+    checklistCompletado: fila.chequeo_items.length > 0,
+  };
+}

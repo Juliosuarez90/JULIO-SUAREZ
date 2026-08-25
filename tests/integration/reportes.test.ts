@@ -78,6 +78,9 @@ afterAll(async () => {
     if (itemIds.length > 0) {
       await supabase.from("fallas").delete().in("chequeo_item_id", itemIds);
     }
+    // Also by chequeo_id: a falla added after the checklist has no
+    // chequeo_item, and its FK to chequeos blocks the delete below.
+    await supabase.from("fallas").delete().eq("chequeo_id", chequeoId);
     await supabase.from("chequeos").delete().eq("id", chequeoId);
   }
   if (vehiculoId) {
@@ -291,8 +294,8 @@ describe("totalesProductosUsados", () => {
       .single();
     chequeoId = chequeo!.id;
 
-    await registrarUsoProducto(supabase, chequeoId, productoId, 30);
-    await registrarUsoProducto(supabase, chequeoId, productoId, 20);
+    await registrarUsoProducto(supabase, chequeoId, productoId, 30, usuarioId);
+    await registrarUsoProducto(supabase, chequeoId, productoId, 20, usuarioId);
   });
 
   afterAll(async () => {
@@ -469,7 +472,7 @@ describe("historialChequeos", () => {
       }))
     );
 
-    await registrarUsoProducto(supabase, chequeoHistId, productoHist, 15);
+    await registrarUsoProducto(supabase, chequeoHistId, productoHist, 15, registradorHist);
   });
 
   afterAll(async () => {

@@ -12,10 +12,17 @@ import type { Equipo, Producto } from "@/lib/domain/types";
 interface FallaFormProps {
   vehiculoId: string | null;
   chequeoItemId: string | null;
+  /** Service this falla belongs to, so it counts for that chequeo's lavadores. */
+  chequeoId?: string | null;
   onCreated: (fallaId: string) => void;
 }
 
-export function FallaForm({ vehiculoId, chequeoItemId, onCreated }: FallaFormProps) {
+export function FallaForm({
+  vehiculoId,
+  chequeoItemId,
+  chequeoId = null,
+  onCreated,
+}: FallaFormProps) {
   const { user } = useCurrentUser();
   const [descripcion, setDescripcion] = useState("");
   const [equipoId, setEquipoId] = useState<string | null>(null);
@@ -46,7 +53,7 @@ export function FallaForm({ vehiculoId, chequeoItemId, onCreated }: FallaFormPro
       const supabase = createBrowserSupabaseClient();
       const fallaId = await crearFalla(
         supabase,
-        { descripcion, chequeoItemId, vehiculoId, equipoId, productoId },
+        { descripcion, chequeoItemId, chequeoId, vehiculoId, equipoId, productoId },
         user.id
       );
       if (fotos) {

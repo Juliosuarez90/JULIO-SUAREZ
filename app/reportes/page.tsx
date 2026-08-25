@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import {
   historialFallas,
@@ -16,12 +17,11 @@ import { PeriodoSelector } from "@/components/PeriodoSelector";
 import { BackLink } from "@/components/BackLink";
 import { ExportMovimientosButton } from "@/components/ExportMovimientosButton";
 
-// Default reporting window for the fixed-window sections below. The
-// ranking's .in() fan-out over falla ids is a hard PostgREST URL-length
-// ceiling (not merely a slow query) once the table grows past a few
-// thousand rows. A real date-filter UI for these sections is future work
-// — "Historial de vehículos" and "Totales de productos usados" already
-// have one, via PeriodoSelector.
+// Default reporting window for the fixed-window sections below. Their
+// .in() fan-out is a hard PostgREST URL-length ceiling (not merely a slow
+// query) once the tables grow past a few thousand rows. A real date-filter
+// UI for these sections is future work — "Historial de vehículos" and
+// "Totales de productos usados" already have one, via PeriodoSelector.
 const DIAS_VENTANA_REPORTE = 90;
 
 export default async function ReportesPage({
@@ -115,7 +115,8 @@ export default async function ReportesPage({
                   <th className="pr-4">Tipo de servicio</th>
                   <th className="pr-4">Encargado</th>
                   <th className="pr-4">Lavadores</th>
-                  <th>Productos usados</th>
+                  <th className="pr-4">Productos usados</th>
+                  <th>Fallas</th>
                 </tr>
               </thead>
               <tbody>
@@ -130,12 +131,20 @@ export default async function ReportesPage({
                     <td className="pr-4 py-1">{h.tipoServicio}</td>
                     <td className="pr-4 py-1">{h.encargadoNombre}</td>
                     <td className="pr-4 py-1">{h.lavadoresNombres.join(", ")}</td>
-                    <td className="py-1">
+                    <td className="pr-4 py-1">
                       {h.productos.length === 0
                         ? "—"
                         : h.productos
-                            .map((p) => `${p.nombre} (${p.cantidad} ${p.unidadMedida})`)
+                            .map(
+                              (p) =>
+                                `${p.nombre} (${p.cantidad} ${p.unidadMedida}) — ${p.registradoPorNombre}`
+                            )
                             .join(", ")}
+                    </td>
+                    <td className="py-1">
+                      <Link href={`/chequeos/${h.id}`} className="text-brand underline">
+                        Ver / agregar
+                      </Link>
                     </td>
                   </tr>
                 ))}

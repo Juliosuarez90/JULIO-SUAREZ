@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Producto } from "@/lib/domain/types";
 import { mapRowToCamelCase } from "@/lib/domain/casing";
+import { nombreVisibleDeCorreo } from "@/lib/domain/usuarios";
 
 export interface FiltrosHistorialFallas {
   vehiculoId?: string;
@@ -49,6 +50,13 @@ export interface RankingLavador {
   total: number;
 }
 
+// Counts every falla attached to a chequeo, whether it was born in the
+// checklist or added afterwards (see 0021_fallas_chequeo_id.sql). Reading
+// `chequeo_id` straight off the falla replaced the old fallas →
+// chequeo_items → chequeo_lavadores fan-out: one `.in()` fewer, and the
+// remaining one is over deduplicated chequeo ids instead of one id per
+// falla, which is what used to push the request against PostgREST's
+// URL-length ceiling.
 export async function rankingFallasPorLavador(
   supabase: SupabaseClient,
   desde: string | null,
@@ -56,8 +64,8 @@ export async function rankingFallasPorLavador(
 ): Promise<RankingLavador[]> {
   let fallasQuery = supabase
     .from("fallas")
-    .select("chequeo_item_id, fecha")
-    .not("chequeo_item_id", "is", null);
+    .select("chequeo_id, fecha")
+    .not("chequeo_id", "is", null);
   if (desde) fallasQuery = fallasQuery.gte("fecha", desde);
   if (hasta) fallasQuery = fallasQuery.lte("fecha", hasta);
 
@@ -65,21 +73,13 @@ export async function rankingFallasPorLavador(
   if (fallasError) throw new Error(fallasError.message);
   if (!fallas || fallas.length === 0) return [];
 
-  const chequeoItemIds = fallas.map((f) => f.chequeo_item_id as string);
-  const { data: items, error: itemsError } = await supabase
-    .from("chequeo_items")
-    .select("id, chequeo_id")
-    .in("id", chequeoItemIds);
-  if (itemsError) throw new Error(itemsError.message);
-
-  const chequeoIds = [...new Set((items ?? []).map((i) => i.chequeo_id))];
+  const chequeoIds = [...new Set(fallas.map((f) => f.chequeo_id as string))];
   const { data: lavadores, error: lavadoresError } = await supabase
     .from("chequeo_lavadores")
     .select("chequeo_id, lavador_id")
     .in("chequeo_id", chequeoIds);
   if (lavadoresError) throw new Error(lavadoresError.message);
 
-  const chequeoIdPorItem = new Map((items ?? []).map((i) => [i.id, i.chequeo_id]));
   const lavadoresPorChequeo = new Map<string, string[]>();
   for (const l of lavadores ?? []) {
     const lista = lavadoresPorChequeo.get(l.chequeo_id) ?? [];
@@ -89,10 +89,8 @@ export async function rankingFallasPorLavador(
 
   const conteo = new Map<string, number>();
   for (const falla of fallas) {
-    const chequeoId = chequeoIdPorItem.get(falla.chequeo_item_id as string);
-    if (!chequeoId) continue;
-    for (const usuarioId of lavadoresPorChequeo.get(chequeoId) ?? []) {
-      conteo.set(usuarioId, (conteo.get(usuarioId) ?? 0) + 1);
+    for (const lavadorId of lavadoresPorChequeo.get(falla.chequeo_id as string) ?? []) {
+      conteo.set(lavadorId, (conteo.get(lavadorId) ?? 0) + 1);
     }
   }
 
@@ -233,7 +231,7 @@ export interface HistorialChequeo {
   tipoServicio: string;
   encargadoNombre: string;
   lavadoresNombres: string[];
-  productos: { nombre: string; cantidad: number; unidadMedida: string }[];
+  productos: { nombre: string; cantidad: number; unidadMedida: string; registradoPorNombre: string }[];
 }
 
 interface FilaHistorialChequeo {
@@ -246,6 +244,7 @@ interface FilaHistorialChequeo {
   uso_productos: {
     cantidad: number;
     productos: { nombre: string; unidad_medida: string } | null;
+    perfiles: { email: string | null } | null;
   }[];
 }
 
@@ -261,7 +260,7 @@ export async function historialChequeos(
        vehiculos(placa, marca_modelo),
        encargados(nombre),
        chequeo_lavadores(lavadores(nombre)),
-       uso_productos(cantidad, productos(nombre, unidad_medida))`
+       uso_productos(cantidad, productos(nombre, unidad_medida), perfiles(email))`
     )
     .gte("fecha_hora", desde)
     .lte("fecha_hora", hasta)
@@ -286,6 +285,7 @@ export async function historialChequeos(
         nombre: up.productos!.nombre,
         cantidad: up.cantidad,
         unidadMedida: up.productos!.unidad_medida,
+        registradoPorNombre: nombreVisibleDeCorreo(up.perfiles?.email),
       })),
   }));
 }

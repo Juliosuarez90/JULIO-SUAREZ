@@ -45,6 +45,7 @@ describe("crearFalla", () => {
       crearFalla(supabase, {
         descripcion: "",
         chequeoItemId: null,
+        chequeoId: null,
         vehiculoId,
         equipoId: null,
         productoId: null,
@@ -58,6 +59,7 @@ describe("crearFalla", () => {
       {
         descripcion: "Rayón profundo en el guardafangos delantero",
         chequeoItemId: null,
+        chequeoId: null,
         vehiculoId,
         equipoId: null,
         productoId: null,
