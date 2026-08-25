@@ -379,3 +379,91 @@ export async function movimientosProducto(
     (a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime()
   );
 }
+
+export interface HistorialLavadorChequeo {
+  id: string;
+  fecha: string;
+  vehiculoPlaca: string;
+  tipoServicio: string;
+}
+
+export interface HistorialLavadorFalla {
+  id: string;
+  descripcion: string;
+  fecha: string;
+  estado: "abierta" | "resuelta";
+}
+
+export interface HistorialLavador {
+  totalChequeos: number;
+  chequeos: HistorialLavadorChequeo[];
+  fallas: HistorialLavadorFalla[];
+}
+
+interface FilaChequeoLavador {
+  id: string;
+  fecha_hora: string;
+  tipo_servicio: string;
+  vehiculos: { placa: string } | null;
+}
+
+/**
+ * One lavador's own work in a period: which vehicles they washed, under
+ * which service, and every falla charged to those chequeos.
+ *
+ * Fallas are read off `fallas.chequeo_id`, not through `chequeo_items` —
+ * that way a falla added to the chequeo after the checklist was closed
+ * (client sends photos two days later) shows up here too, exactly as it
+ * already does in `rankingFallasPorLavador`.
+ */
+export async function historialLavador(
+  supabase: SupabaseClient,
+  lavadorId: string,
+  desde: string,
+  hasta: string
+): Promise<HistorialLavador> {
+  const { data: vinculos, error: vinculosError } = await supabase
+    .from("chequeo_lavadores")
+    .select("chequeo_id")
+    .eq("lavador_id", lavadorId);
+  if (vinculosError) throw new Error(vinculosError.message);
+
+  const chequeoIdsDelLavador = (vinculos ?? []).map((v) => v.chequeo_id as string);
+  if (chequeoIdsDelLavador.length === 0) {
+    return { totalChequeos: 0, chequeos: [], fallas: [] };
+  }
+
+  const { data: chequeosData, error: chequeosError } = await supabase
+    .from("chequeos")
+    .select("id, fecha_hora, tipo_servicio, vehiculos(placa)")
+    .in("id", chequeoIdsDelLavador)
+    .gte("fecha_hora", desde)
+    .lte("fecha_hora", hasta)
+    .order("fecha_hora", { ascending: false });
+  if (chequeosError) throw new Error(chequeosError.message);
+
+  const filas = (chequeosData ?? []) as unknown as FilaChequeoLavador[];
+  const chequeoIdsEnRango = filas.map((f) => f.id);
+
+  let fallas: HistorialLavadorFalla[] = [];
+  if (chequeoIdsEnRango.length > 0) {
+    const { data: fallasData, error: fallasError } = await supabase
+      .from("fallas")
+      .select("id, descripcion, fecha, estado")
+      .in("chequeo_id", chequeoIdsEnRango)
+      .order("fecha", { ascending: false });
+    if (fallasError) throw new Error(fallasError.message);
+    fallas = (fallasData ?? []) as HistorialLavadorFalla[];
+  }
+
+  return {
+    totalChequeos: filas.length,
+    chequeos: filas.map((f) => ({
+      id: f.id,
+      fecha: f.fecha_hora,
+      vehiculoPlaca: f.vehiculos?.placa ?? "—",
+      tipoServicio: f.tipo_servicio,
+    })),
+    fallas,
+  };
+}

@@ -170,6 +170,10 @@ export default async function ReportesPage({
         <RankingLavadores ranking={rankingExcelenciaConNombre} columnaTotal="Excelentes" />
       </section>
 
+      <Link href="/reportes/lavadores" className="block text-sm text-brand underline">
+        Ver detalle por lavador →
+      </Link>
+
       <section>
         <h2 className="mb-2 text-lg font-medium">Fallas más frecuentes por punto</h2>
         <ul>
@@ -187,7 +191,8 @@ export default async function ReportesPage({
         <ul className="divide-y">
           {historial.map((f) => (
             <li key={f.id} className="py-2">
-              {new Date(f.fecha).toLocaleDateString("es-VE")} — {f.descripcion} ({f.estado})
+              {new Date(f.fecha).toLocaleDateString("es-VE", { timeZone: "America/Caracas" })} —{" "}
+              {f.descripcion} ({f.estado})
             </li>
           ))}
         </ul>
