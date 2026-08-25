@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { nombreVisibleDeCorreo } from "@/lib/domain/usuarios";
 
 export interface ChequeoReciente {
   id: string;
@@ -102,11 +103,13 @@ export interface UsoProductoRegistrado {
   productoNombre: string;
   unidadMedida: string;
   cantidad: number;
+  registradoPorNombre: string;
 }
 
 interface FilaUsoProducto {
   cantidad: number;
   productos: { nombre: string; unidad_medida: string } | null;
+  perfiles: { email: string | null } | null;
 }
 
 export async function listarUsosProductoDeChequeo(
@@ -115,7 +118,7 @@ export async function listarUsosProductoDeChequeo(
 ): Promise<UsoProductoRegistrado[]> {
   const { data, error } = await supabase
     .from("uso_productos")
-    .select("cantidad, productos(nombre, unidad_medida)")
+    .select("cantidad, productos(nombre, unidad_medida), perfiles(email)")
     .eq("chequeo_id", chequeoId)
     .order("created_at", { ascending: true });
   if (error) throw new Error(error.message);
@@ -125,5 +128,6 @@ export async function listarUsosProductoDeChequeo(
     productoNombre: f.productos?.nombre ?? "—",
     unidadMedida: f.productos?.unidad_medida ?? "",
     cantidad: f.cantidad,
+    registradoPorNombre: nombreVisibleDeCorreo(f.perfiles?.email),
   }));
 }

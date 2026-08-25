@@ -12,6 +12,10 @@ vi.mock("@/lib/domain/productos", () => ({
   registrarUsoProducto: (...args: unknown[]) => registrarUsoProducto(...args),
 }));
 
+vi.mock("@/lib/auth/useCurrentUser", () => ({
+  useCurrentUser: () => ({ user: { id: "user-1" }, loading: false }),
+}));
+
 vi.mock("@/lib/domain/catalogos", () => ({
   listarActivos: vi.fn().mockResolvedValue([
     { id: "prod-1", nombre: "Shampoo", unidadMedida: "ml", stockActual: 500, stockMinimo: 50, activo: true },
@@ -48,7 +52,13 @@ describe("RegistrarProductosFormPage", () => {
     fireEvent.click(screen.getByRole("button", { name: /finalizar/i }));
 
     await waitFor(() =>
-      expect(registrarUsoProducto).toHaveBeenCalledWith(expect.anything(), "chq-1", "prod-1", 120)
+      expect(registrarUsoProducto).toHaveBeenCalledWith(
+        expect.anything(),
+        "chq-1",
+        "prod-1",
+        120,
+        "user-1"
+      )
     );
     await waitFor(() => expect(push).toHaveBeenCalledWith("/productos/registrar"));
   });

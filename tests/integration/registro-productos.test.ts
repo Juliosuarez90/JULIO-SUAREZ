@@ -186,7 +186,7 @@ describe("registrarUsoProducto refleja en listarChequeosRecientes", () => {
     const filaAntes = antes.find((c) => c.id === chequeoId);
     expect(filaAntes?.tieneProductos).toBe(false);
 
-    await registrarUsoProducto(supabase, chequeoId, productoId, 3);
+    await registrarUsoProducto(supabase, chequeoId, productoId, 3, usuarioId);
 
     const despues = await listarChequeosRecientes(supabase, 12);
     const filaDespues = despues.find((c) => c.id === chequeoId);

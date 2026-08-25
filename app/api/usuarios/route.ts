@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { DOMINIO_INTERNO } from "@/lib/domain/usuarios";
 
 const USUARIO_PATTERN = /^[a-zA-Z0-9_.-]+$/;
-const DOMINIO_INTERNO = "optimo.local";
 
 export async function POST(request: Request) {
   const { usuario, password } = await request.json();

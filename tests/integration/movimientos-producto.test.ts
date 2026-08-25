@@ -65,7 +65,7 @@ afterAll(async () => {
 describe("movimientosProducto", () => {
   it("returns both an entrada and a salida for the product inside the window, and excludes rows outside it", async () => {
     await registrarEntradaProducto(supabase, productoId, 20, undefined, usuarioId);
-    await registrarUsoProducto(supabase, chequeoId, productoId, 5);
+    await registrarUsoProducto(supabase, chequeoId, productoId, 5, usuarioId);
 
     const desde = new Date(Date.now() - 60 * 60 * 1000).toISOString();
     const hasta = new Date(Date.now() + 60 * 60 * 1000).toISOString();

@@ -7,6 +7,7 @@ import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { listarActivos } from "@/lib/domain/catalogos";
 import { registrarUsoProducto } from "@/lib/domain/productos";
 import { listarUsosProductoDeChequeo } from "@/lib/domain/registroProductos";
+import { useCurrentUser } from "@/lib/auth/useCurrentUser";
 import { ProductoUsoForm } from "@/components/ProductoUsoForm";
 import { useSubmitOnce } from "@/lib/forms/useSubmitOnce";
 import type { Producto } from "@/lib/domain/types";
@@ -20,6 +21,7 @@ interface ChequeoResumen {
 export default function RegistrarProductosFormPage() {
   const router = useRouter();
   const { chequeoId } = useParams<{ chequeoId: string }>();
+  const { user } = useCurrentUser();
   const [productos, setProductos] = useState<Producto[]>([]);
   const [chequeo, setChequeo] = useState<ChequeoResumen | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -62,13 +64,17 @@ export default function RegistrarProductosFormPage() {
   }, [chequeoId]);
 
   async function handleSubmit(usos: { productoId: string; cantidad: number }[]) {
+    if (!user) {
+      setError("No se pudo identificar tu sesión, vuelve a iniciar sesión");
+      return;
+    }
     setError(null);
     try {
       const supabase = createBrowserSupabaseClient();
       for (const uso of usos) {
         if (!uso.productoId) continue;
         if (uso.cantidad <= 0) continue;
-        await registrarUsoProducto(supabase, chequeoId, uso.productoId, uso.cantidad);
+        await registrarUsoProducto(supabase, chequeoId, uso.productoId, uso.cantidad, user.id);
       }
       router.push("/productos/registrar");
     } catch (err) {
@@ -93,7 +99,8 @@ export default function RegistrarProductosFormPage() {
           <ul className="divide-y">
             {usosExistentes.map((u, i) => (
               <li key={i} className="py-1 text-sm">
-                {u.productoNombre} — {u.cantidad} {u.unidadMedida}
+                {u.productoNombre} — {u.cantidad} {u.unidadMedida} — registrado por{" "}
+                {u.registradoPorNombre}
               </li>
             ))}
           </ul>
