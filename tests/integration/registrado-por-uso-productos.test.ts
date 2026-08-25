@@ -6,7 +6,10 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 //   1. authenticated can call the new signature and it records registrado_por.
 //   2. anon cannot call it (permission denied) — the class of bug this
 //      repo has already reintroduced once via a missing revoke.
-//   3. the superseded 3-arg signature is now rejected for authenticated too.
+//   3. the superseded 3-arg signature is rejected for authenticated too
+//      — that revoke lives in 0022, applied after the deploy, but a
+//      local `supabase db reset` applies every migration, so the final
+//      state asserted here is the one the app ends up running on.
 
 const url = process.env.SUPABASE_TEST_URL!;
 const serviceRoleKey = process.env.SUPABASE_TEST_SERVICE_ROLE_KEY!;

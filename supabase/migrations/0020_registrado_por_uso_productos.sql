@@ -60,7 +60,11 @@ grant execute on function registrar_uso_producto(uuid, uuid, numeric, uuid) to a
 revoke execute on function registrar_uso_producto(uuid, uuid, numeric, uuid) from public;
 revoke execute on function registrar_uso_producto(uuid, uuid, numeric, uuid) from anon;
 
--- Superseded 3-arg overload: the app will only ever call the 4-arg
--- version from here on, so close off the old one the same way
--- iniciar_chequeo/completar_checklist_chequeo superseded crear_chequeo.
-revoke execute on function registrar_uso_producto(uuid, uuid, numeric) from authenticated;
+-- The superseded 3-arg overload is deliberately NOT revoked here — see
+-- 0022_revoke_registrar_uso_producto_3_args.sql. Revoking it in the same
+-- migration that adds the 4-arg one makes this migration impossible to
+-- apply without breaking the running deployment: whichever order you pick,
+-- either the old code calls a revoked 3-arg function or the new code calls
+-- a 4-arg function that does not exist yet. Leaving both callable makes
+-- this migration safe to apply while the previous release is still live —
+-- rows registered by the old code just carry a null registrado_por.
